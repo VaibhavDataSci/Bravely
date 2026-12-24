@@ -20,6 +20,30 @@ async function passwordMatches(userId, password) {
 export default async function settingsRoutes(fastify) {
   fastify.addHook('onRequest', fastify.authenticate);
 
+  // Onboarding answers and the first-visit intro. Only the keys that are sent change.
+  fastify.patch('/preferences', {
+    schema: {
+      body: {
+        type: 'object',
+        minProperties: 1,
+        additionalProperties: false,
+        properties: {
+          goal: { type: 'string', enum: ['interviews', 'confidence', 'presenting', 'english'] },
+          level: { type: 'string', enum: ['student', 'early', 'experienced', 'lead'] },
+          dailyMinutes: { type: 'integer', enum: [5, 10, 15, 20] },
+          onboarded: { type: 'boolean' },
+          introSeen: { type: 'boolean' },
+        },
+      },
+    },
+  }, async (request, reply) => {
+    const { rows: [user] } = await db.query(
+      `UPDATE users SET preferences = coalesce(preferences, '{}'::jsonb) || $2::jsonb WHERE id = $1 RETURNING ${PUBLIC_COLUMNS}`,
+      [request.user.id, JSON.stringify(request.body)]);
+    if (!user) return reply.code(401).send({ error: 'Account not found', code: 'unauthenticated' });
+    return { user };
+  });
+
   fastify.patch('/profile', {
     schema: {
       body: {

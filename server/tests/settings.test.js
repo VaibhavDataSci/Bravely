@@ -26,6 +26,19 @@ describe('settings API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
     await db.closePool();
   });
 
+  test('preferences keep earlier answers and refuse unknown ones', async () => {
+    const send = (payload) => app.inject({ method: 'PATCH', url: '/api/settings/preferences', headers: auth, payload });
+    assert.equal((await send({ goal: 'interviews', dailyMinutes: 15 })).statusCode, 200);
+    const seen = await send({ introSeen: true });
+    const { goal, dailyMinutes, introSeen } = seen.json().user.preferences;
+    assert.deepEqual([goal, dailyMinutes, introSeen], ['interviews', 15, true]);
+    assert.equal(seen.json().user.passwordHash, undefined);
+    const me = (await app.inject({ url: '/api/auth/me', headers: auth })).json();
+    assert.equal(me.user.preferences.introSeen, true);
+    for (const bad of [{}, { goal: 'fame' }, { dailyMinutes: 7 }, { introSeen: 'maybe' }]) assert.equal((await send(bad)).statusCode, 400);
+    assert.equal((await app.inject({ method: 'PATCH', url: '/api/settings/preferences', payload: { introSeen: true } })).statusCode, 401);
+  });
+
   test('updates the display name and rejects a blank one', async () => {
     const ok = await app.inject({ method: 'PATCH', url: '/api/settings/profile', headers: auth, payload: { name: '  New Name  ' } });
     assert.equal(ok.statusCode, 200);
