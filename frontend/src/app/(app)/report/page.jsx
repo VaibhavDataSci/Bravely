@@ -22,7 +22,10 @@ export default function ReportPage() {
 
   useEffect(() => {
     let cancelled = false;
-    api('/api/reports/latest')
+    // /report?id=<uuid> opens a specific session; plain /report opens the latest one.
+    const id = new URLSearchParams(window.location.search).get('id');
+    const load = id ? api(`/api/sessions/${encodeURIComponent(id)}`).then(({ session }) => ({ report: session })) : api('/api/reports/latest');
+    load
       .then(({ report }) => { if (!cancelled) setState({ status: report ? 'ready' : 'empty', report, error: null }); })
       .catch((err) => {
         if (!cancelled) setState({ status: 'error', report: null, error: err instanceof ApiError ? err.message : 'Could not load your report.' });
