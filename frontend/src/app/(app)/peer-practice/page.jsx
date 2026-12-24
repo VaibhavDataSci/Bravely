@@ -1,162 +1,168 @@
 "use client";
-import { useRouter, usePathname } from 'next/navigation';
-import React, { useState, useEffect, useRef } from 'react';
-import { Search } from 'lucide-react';
-import { C } from '@/constants/theme';
-import { NeonButton, GlassCard, Tag } from '@/components/shared';
-import { Toast } from '@/components/layout';
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, Check, Copy, KeyRound, Link2, MessagesSquare, ShieldCheck, UserRoundCheck, UserRoundSearch, Video } from 'lucide-react';
 
-// ─── PAGE: P2P LOBBY ──────────────────────────────────────────────────────────
-const LobbyPage = () => {
+// Room codes: 3 groups of 4 from an alphabet without look-alike characters (no 0/O, 1/I/L).
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const ROOM_RE = /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
+
+function newRoomCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const chars = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]);
+  return [0, 4, 8].map((i) => chars.slice(i, i + 4).join('')).join('-');
+}
+
+const normalise = (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-').slice(0, 14);
+
+const STEPS = [
+  { icon: Link2, title: 'Create a private room', body: 'You get a code and an invite link. Only people with the link can join.' },
+  { icon: UserRoundSearch, title: 'Invite a partner', body: 'A friend, classmate or colleague. Send the link however you like.' },
+  { icon: MessagesSquare, title: 'Take turns', body: 'One asks, one answers. Swap roles halfway so you both practise.' },
+];
+
+const ROLES = [
+  { icon: UserRoundCheck, title: 'Candidate', body: 'Answer out loud. Use the STAR shape: situation, task, action, result.' },
+  { icon: KeyRound, title: 'Interviewer', body: 'Ask one question at a time, follow up once, and note one strength and one fix.' },
+];
+
+export default function PeerPracticePage() {
   const router = useRouter();
+  const [code, setCode] = useState('');
+  const [created, setCreated] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
 
-  const [filter, setFilter] = React.useState('all');
-  const [search, setSearch] = React.useState('');
-  const [toast, setToast] = React.useState(null);
-  const [activeReq, setActiveReq] = React.useState(null);
+  const create = () => { setCreated(newRoomCode()); setCopied(false); };
+  const inviteUrl = created ? `${window.location.origin}/mock-room/${created}` : '';
 
-  const users = [
-    { id: 1, name: 'Jordan Kim', role: 'candidate', status: 'available', level: 'Senior', focus: 'System Design', score: 88, avatar: '🧑', country: 'US' },
-    { id: 2, name: 'Sam Lee', role: 'interviewer', status: 'available', level: 'Staff', focus: 'Behavioral', score: 92, avatar: '👩', country: 'IN' },
-    { id: 3, name: 'Riley Torres', role: 'candidate', status: 'busy', level: 'Mid', focus: 'Frontend', score: 74, avatar: '🧔', country: 'UK' },
-    { id: 4, name: 'Morgan Chen', role: 'interviewer', status: 'available', level: 'Principal', focus: 'Coding', score: 95, avatar: '👨', country: 'SG' },
-    { id: 5, name: 'Taylor Wu', role: 'candidate', status: 'in-interview', level: 'Junior', focus: 'Backend', score: 67, avatar: '🧑‍💻', country: 'CA' },
-    { id: 6, name: 'Casey Park', role: 'candidate', status: 'available', level: 'Senior', focus: 'ML/AI', score: 81, avatar: '👩‍💻', country: 'KR' },
-    { id: 7, name: 'Alex Rivera', role: 'interviewer', status: 'available', level: 'Staff', focus: 'Mixed', score: 89, avatar: '🧑‍🔬', country: 'MX' },
-    { id: 8, name: 'Jamie Okafor', role: 'candidate', status: 'busy', level: 'Mid', focus: 'DevOps', score: 79, avatar: '👨‍💼', country: 'NG' },
-  ];
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError('Could not copy automatically. Select the link and copy it yourself.');
+    }
+  };
 
-  const statusColor = { available: C.success, busy: C.warning, 'in-interview': C.error };
-  const statusLabel = { available: 'Available', busy: 'Busy', 'in-interview': 'In Interview' };
-
-  const filtered = users.filter(u => {
-    if (filter === 'hr') return u.role === 'interviewer';
-    if (filter === 'candidate') return u.role === 'candidate';
-    if (filter === 'available') return u.status === 'available';
-    return true;
-  }).filter(u => u.name.toLowerCase().includes(search.toLowerCase()) || u.focus.toLowerCase().includes(search.toLowerCase()));
-
-  const sendRequest = (user) => {
-    setActiveReq(user.id);
-    setToast(`Interview request sent to ${user.name}!`);
-    setTimeout(() => { setActiveReq(null); router.push('/p2p'); }, 2200);
-    setTimeout(() => setToast(null), 3000);
+  const join = (e) => {
+    e.preventDefault();
+    if (!ROOM_RE.test(code)) { setError('Enter the 12-character code, for example ABCD-EFGH-JKMN.'); return; }
+    router.push(`/mock-room/${code}`);
   };
 
   return (
-    <div style={{ flex: 1, height: '100vh', overflow: 'auto', padding: '28px 32px', position: 'relative' }}>
-      {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
+    <div className="bv-page">
+      <header>
+        <h1 className="bv-h1">Peer practice</h1>
+        <p className="bv-sub" style={{ marginTop: 6 }}>Practise a live mock interview with someone you know, over private video.</p>
+      </header>
 
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 28 }}>
-        <div>
-          <h2 style={{ fontSize: 26, fontWeight: 800, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 10 }}>
-            Peer Arena
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: C.success, boxShadow: `0 0 10px ${C.success}`, marginTop: 2 }} />
-          </h2>
-          <p style={{ color: C.textSecondary, fontSize: 14 }}>
-            <span style={{ color: C.success, fontWeight: 700 }}>6 online</span> · Connect with real users for live mock interviews
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <NeonButton variant="outline" size="sm" onClick={() => router.push('/dashboard')}>← Dashboard</NeonButton>
-          <NeonButton size="sm" onClick={() => router.push('/p2p')}>Quick Match ⚡</NeonButton>
-        </div>
-      </div>
-
-      {/* Stats bar */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 24 }}>
-        {[
-          { label: 'Online Now', value: '6', color: C.success, icon: '◉' },
-          { label: 'Active Rooms', value: '3', color: C.primary, icon: '◈' },
-          { label: 'Available HR', value: '3', color: C.secondary, icon: '🎙' },
-          { label: 'Avg Wait', value: '< 2m', color: C.warning, icon: '⏱' },
-        ].map(({ label, value, color, icon }) => (
-          <GlassCard key={label} style={{ padding: '16px 18px', display: 'flex', gap: 14, alignItems: 'center' }}>
-            <div style={{ fontSize: 20 }}>{icon}</div>
+      <div className="bv-grid bv-grid--2-1">
+        <section className="bv-card" aria-labelledby="create-h" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <span className="bv-icon-tile" style={{ '--tile': 'var(--bv-peer)' }}><Video size={20} aria-hidden="true" /></span>
             <div>
-              <div style={{ fontSize: 22, fontWeight: 800, color, lineHeight: 1 }}>{value}</div>
-              <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>{label}</div>
+              <h2 id="create-h" className="bv-h2">Start a room</h2>
+              <p className="bv-caption">Up to 8 people. Camera and microphone required.</p>
             </div>
-          </GlassCard>
-        ))}
-      </div>
+          </div>
 
-      {/* Search + Filter */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20, alignItems: 'center' }}>
-        <div style={{
-          flex: 1, display: 'flex', alignItems: 'center', gap: 10,
-          background: C.bgCard, border: `1px solid ${C.borderMid}`, borderRadius: 10, padding: '10px 14px',
-        }}>
-          <Search size={16} color={C.textMuted} aria-hidden="true" />
-          <input
-            value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Search by name or focus area…"
-            style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: C.textPrimary, fontFamily: 'inherit', fontSize: 13 }}
-          />
-        </div>
-        <div style={{ display: 'flex', gap: 4, background: C.bgCard, borderRadius: 10, padding: 4, border: `1px solid ${C.borderMid}` }}>
-          {[['all','All'],['available','Available'],['hr','HR / Interviewer'],['candidate','Candidate']].map(([v, l]) => (
-            <button key={v} onClick={() => setFilter(v)} style={{
-              padding: '7px 14px', borderRadius: 8, border: 'none', cursor: 'pointer',
-              background: filter === v ? `linear-gradient(135deg, color-mix(in srgb, var(--bv-brand) 20%, transparent), color-mix(in srgb, var(--bv-brand-solid) 20%, transparent))` : 'transparent',
-              color: filter === v ? C.primary : C.textMuted,
-              fontFamily: 'inherit', fontSize: 12, fontWeight: 600,
-              border: filter === v ? `1px solid ${C.borderMid}` : '1px solid transparent',
-              transition: 'all 0.2s',
-            }}>{l}</button>
-          ))}
-        </div>
-      </div>
-
-      {/* User grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
-        {filtered.map(u => (
-          <GlassCard key={u.id} hover style={{ padding: '20px 18px', textAlign: 'center', position: 'relative' }}>
-            {/* Status dot */}
-            <div style={{
-              position: 'absolute', top: 14, right: 14,
-              display: 'flex', alignItems: 'center', gap: 5,
-            }}>
-              <div style={{ width: 7, height: 7, borderRadius: '50%', background: statusColor[u.status], boxShadow: `0 0 8px ${statusColor[u.status]}` }} />
-              <span style={{ fontSize: 9, color: statusColor[u.status], fontWeight: 600 }}>{statusLabel[u.status]}</span>
-            </div>
-            {/* Avatar */}
-            <div style={{
-              fontSize: 36, marginBottom: 10, width: 64, height: 64, borderRadius: '50%',
-              background: `radial-gradient(ellipse, #1e3a5f, #07091a)`,
-              border: `2px solid ${u.status === 'available' ? C.borderMid : C.borderMid}`,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              margin: '0 auto 10px',
-              boxShadow: u.status === 'available' ? `0 0 16px color-mix(in srgb, var(--bv-brand) 20%, transparent)` : 'none',
-            }}>{u.avatar}</div>
-            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>{u.name}</div>
-            <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 10 }}>{u.country} · {u.level}</div>
-            <div style={{ display: 'flex', gap: 5, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-              <Tag color={u.role === 'interviewer' ? C.secondary : C.primary}>{u.role === 'interviewer' ? 'HR / Interviewer' : 'Candidate'}</Tag>
-              <Tag color={C.textMuted}>{u.focus}</Tag>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginBottom: 14 }}>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: C.primary }}>{u.score}</div>
-                <div style={{ fontSize: 9, color: C.textMuted }}>Score</div>
+          {!created ? (
+            <button type="button" className="bv-btn bv-btn--primary bv-btn--lg" style={{ alignSelf: 'flex-start' }} onClick={create}>
+              Create a private room <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <span className="bv-label">Room code</span>
+                <p className="bv-num" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '0.06em', marginTop: 4 }}>{created}</p>
+              </div>
+              <div className="bv-field">
+                <label className="bv-label" htmlFor="invite">Invite link</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input id="invite" className="bv-input" readOnly value={inviteUrl} onFocus={(e) => e.target.select()} />
+                  <button type="button" className="bv-btn bv-btn--secondary" onClick={copy} aria-live="polite">
+                    {copied ? <><Check size={16} aria-hidden="true" /> Copied</> : <><Copy size={16} aria-hidden="true" /> Copy</>}
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <button type="button" className="bv-btn bv-btn--primary" onClick={() => router.push(`/mock-room/${created}`)}>
+                  Enter room <ArrowRight size={16} aria-hidden="true" />
+                </button>
+                <button type="button" className="bv-btn bv-btn--ghost" onClick={create}>New code</button>
               </div>
             </div>
-            <NeonButton
-              size="sm"
-              variant={u.status === 'available' ? 'primary' : 'ghost'}
-              style={{ width: '100%', justifyContent: 'center', opacity: u.status !== 'available' ? 0.4 : 1 }}
-              onClick={() => u.status === 'available' && sendRequest(u)}
-            >
-              {activeReq === u.id ? '⟳ Requesting…' : u.status === 'available' ? 'Start Interview' : u.status === 'busy' ? 'Busy' : 'In Session'}
-            </NeonButton>
-          </GlassCard>
-        ))}
+          )}
+        </section>
+
+        <section className="bv-card" aria-labelledby="join-h">
+          <h2 id="join-h" className="bv-h2" style={{ marginBottom: 4 }}>Join with a code</h2>
+          <p className="bv-caption" style={{ marginBottom: 14 }}>Your partner can read it to you or send the link.</p>
+          <form onSubmit={join} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label htmlFor="code" className="sr-only">Room code</label>
+            <input
+              id="code"
+              className="bv-input bv-num"
+              placeholder="ABCD-EFGH-JKMN"
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              aria-invalid={Boolean(error) && !created}
+              aria-describedby={error ? 'join-err' : undefined}
+              onChange={(e) => { setCode(normalise(e.target.value)); setError(''); }}
+              style={{ letterSpacing: '0.06em', fontSize: 16 }}
+            />
+            {error && <p id="join-err" className="bv-field-error" role="alert">{error}</p>}
+            <button type="submit" className="bv-btn bv-btn--secondary">Join room</button>
+          </form>
+        </section>
+      </div>
+
+      <section aria-labelledby="how-h">
+        <h2 id="how-h" className="bv-h2" style={{ marginBottom: 12 }}>How it works</h2>
+        <div className="bv-grid bv-grid--3">
+          {STEPS.map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <div key={s.title} className="bv-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                  <span className="bv-icon-tile" style={{ width: 32, height: 32, borderRadius: 8 }}><Icon size={16} aria-hidden="true" /></span>
+                  <span className="bv-caption">Step {i + 1}</span>
+                </div>
+                <h3 className="bv-h2" style={{ fontSize: 15 }}>{s.title}</h3>
+                <p className="bv-sub" style={{ marginTop: 4 }}>{s.body}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="bv-grid bv-grid--2-1">
+        <section className="bv-card" aria-labelledby="roles-h">
+          <h2 id="roles-h" className="bv-h2" style={{ marginBottom: 14 }}>Roles</h2>
+          <div className="bv-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+            {ROLES.map((r) => {
+              const Icon = r.icon;
+              return (
+                <div key={r.title} style={{ display: 'flex', gap: 12 }}>
+                  <span className="bv-icon-tile" style={{ width: 36, height: 36, borderRadius: 9, '--tile': 'var(--bv-peer)' }}><Icon size={17} aria-hidden="true" /></span>
+                  <div><h3 className="bv-h2" style={{ fontSize: 15 }}>{r.title}</h3><p className="bv-sub" style={{ marginTop: 2 }}>{r.body}</p></div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        <section className="bv-card" aria-labelledby="safe-h">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <ShieldCheck size={18} aria-hidden="true" style={{ color: 'var(--bv-success)' }} />
+            <h2 id="safe-h" className="bv-h2">Private by design</h2>
+          </div>
+          <p className="bv-sub">Video goes directly between browsers. Bravely only connects you and does not record peer calls.</p>
+        </section>
       </div>
     </div>
   );
-};
-
-// ─── PAGE: P2P INTERVIEW ROOM ─────────────────────────────────────────────────
-
-export default LobbyPage;
+}

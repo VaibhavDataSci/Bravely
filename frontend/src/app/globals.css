@@ -120,8 +120,8 @@ button, input, select, textarea { font-family: inherit; }
 .bv-btn:disabled { opacity: .5; cursor: not-allowed; }
 .bv-btn--sm { height: 32px; padding: 0 12px; font-size: 13px; }
 .bv-btn--lg { height: 48px; padding: 0 24px; font-size: 15px; }
-.bv-btn--primary { background: var(--accent); color: var(--bv-s0); }
-.bv-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, white); }
+.bv-btn--primary { background: var(--bv-brand); color: var(--bv-s0); }
+.bv-btn--primary:hover:not(:disabled) { background: var(--bv-brand-hover); }
 .bv-btn--secondary { background: var(--bv-s3); color: var(--bv-t1); border-color: var(--bv-border); }
 .bv-btn--secondary:hover:not(:disabled) { background: var(--bv-s4); border-color: var(--bv-border-strong); }
 .bv-btn--ghost { background: transparent; color: var(--bv-t2); }

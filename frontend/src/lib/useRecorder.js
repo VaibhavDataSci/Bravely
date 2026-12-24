@@ -19,6 +19,9 @@ export function useRecorder({ onAutoStop } = {}) {
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
   const [seconds, setSeconds] = useState(0);
+  // Live input loudness 0..1 for a level meter, so users can see the mic is hearing them.
+  const [level, setLevel] = useState(0);
+  const meterRef = useRef(null);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const chunksRef = useRef([]);
@@ -28,6 +31,12 @@ export function useRecorder({ onAutoStop } = {}) {
 
   const release = useCallback(() => {
     clearInterval(timerRef.current);
+    if (meterRef.current) {
+      cancelAnimationFrame(meterRef.current.raf);
+      meterRef.current.ctx.close().catch(() => {});
+      meterRef.current = null;
+    }
+    setLevel(0);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   }, []);
@@ -53,6 +62,24 @@ export function useRecorder({ onAutoStop } = {}) {
         audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
       });
       streamRef.current = stream;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        ctx.createMediaStreamSource(stream).connect(analyser);
+        const buf = new Uint8Array(analyser.fftSize);
+        let last = 0;
+        const tick = (t) => {
+          if (!meterRef.current) return;
+          analyser.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i += 1) { const v = (buf[i] - 128) / 128; sum += v * v; }
+          // ~15 updates a second is smooth enough and keeps re-renders cheap.
+          if (t - last > 66) { last = t; setLevel(Math.min(1, Math.sqrt(sum / buf.length) * 4)); }
+          meterRef.current.raf = requestAnimationFrame(tick);
+        };
+        meterRef.current = { ctx, raf: requestAnimationFrame(tick) };
+      } catch { /* the meter is optional; recording still works */ }
       const mimeType = pickMimeType();
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       chunksRef.current = [];
@@ -99,7 +126,7 @@ export function useRecorder({ onAutoStop } = {}) {
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
   }, [release]);
 
-  return { status, error, seconds, start, stop, maxSeconds: MAX_SECONDS };
+  return { status, error, seconds, level, start, stop, maxSeconds: MAX_SECONDS };
 }
 
 const extensionFor = (type = '') => (type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm');
