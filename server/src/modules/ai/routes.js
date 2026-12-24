@@ -1,24 +1,17 @@
 import { Readable } from 'node:stream';
-import { transcribe, evaluate, chatStream, aiConfigured, AiUnavailableError } from '../../ai/groq.js';
+import { hear, sendAiError } from './hear.js';
+import { evaluate, chatStream, aiConfigured, AiUnavailableError } from '../../ai/groq.js';
 import { analyzeSpeech } from '../../ai/metrics.js';
 import { scoreSpeech } from '../../ai/scoring.js';
+import { codingReply, nextTurn } from '../../ai/interviewer.js';
+import { signTake, readTakes, TAKES_SCHEMA, BAD_TAKE } from '../../ai/takes.js';
+import { signReceipt, textHash } from '../../ai/receipts.js';
+import * as db from '../../config/db.js';
+import { POSTGRES_URL } from '../../config/env.js';
+import { resumeSummary } from '../profile/resume.js';
 
 // Shown next to every score. Keep in sync with the notice in the app.
 export const SCORE_NOTICE = 'Scores are practice feedback from automated speech-to-text and an AI model. Transcription is less accurate for some accents, speech differences and noisy audio, filler words are often undercounted, and the AI can mis-score. Use scores to track your own progress. This is not a clinical, exam or hiring assessment.';
-
-const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
-const MIN_AUDIO_BYTES = 2 * 1024;
-
-function sendAiError(reply, err) {
-  if (err instanceof AiUnavailableError) {
-    if (err.retryAfter) reply.header('retry-after', err.retryAfter);
-    return reply.code(err.status).send({ error: err.message, code: err.status === 429 ? 'ai_busy' : 'ai_unavailable' });
-  }
-  if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
-    return reply.code(504).send({ error: 'The AI service took too long. Try again.', code: 'ai_timeout' });
-  }
-  throw err;
-}
 
 export default async function (fastify) {
   fastify.addHook('onRequest', fastify.authenticate);
@@ -27,33 +20,25 @@ export default async function (fastify) {
 
   // Audio in, transcript + measured metrics + score out. No language-model call, so it is fast.
   fastify.post('/transcribe', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const file = await request.file({ limits: { fileSize: MAX_AUDIO_BYTES } });
-    if (!file) return reply.code(400).send({ error: 'Attach an audio file.', code: 'no_file' });
-    const buffer = await file.toBuffer();
-    if (file.file.truncated) return reply.code(413).send({ error: 'That recording is too large.', code: 'too_large' });
-    if (buffer.length < MIN_AUDIO_BYTES) return reply.code(400).send({ error: 'The recording was too short.', code: 'too_short' });
-
-    try {
-      const t = await transcribe({ buffer, filename: file.filename, mimetype: file.mimetype });
-      if (t.noSpeechProb > 0.6 || !t.text) {
-        return reply.code(422).send({ error: 'We could not hear any speech. Check your microphone and try again.', code: 'no_speech' });
-      }
-      const metrics = analyzeSpeech(t.text, { durationSec: t.durationSec, words: t.words });
-      return { transcript: t.text, metrics, fluency: scoreSpeech(metrics), notice: SCORE_NOTICE };
-    } catch (err) {
-      return sendAiError(reply, err);
-    }
+    const heard = await hear(request, reply);
+    if (!heard) return reply;
+    const { text, metrics } = heard;
+    return {
+      transcript: text, metrics, fluency: scoreSpeech(metrics), notice: SCORE_NOTICE,
+      take: signTake(request.user.id, { text, spokenSec: metrics.durationSec || 0, longPauses: metrics.longPauses }),
+    };
   });
 
-  // Transcript in, metrics + model judgement + score out. Used when speech was already transcribed.
+  // Recorded answers (takes) or a plain transcript in, metrics + model judgement + score out.
   fastify.post('/evaluate', {
     config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
     schema: {
       body: {
         type: 'object',
-        required: ['transcript'],
+        anyOf: [{ required: ['transcript'] }, { required: ['takes'] }],
         properties: {
           transcript: { type: 'string', minLength: 1, maxLength: 12000 },
+          takes: TAKES_SCHEMA,
           question: { type: 'string', maxLength: 500 },
           mode: { type: 'string', enum: ['general', 'interview', 'discussion', 'daily'] },
           durationSec: { type: 'number', minimum: 0, maximum: 1800 },
@@ -61,8 +46,11 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    const { transcript, question, mode = 'general', durationSec } = request.body;
-    const metrics = analyzeSpeech(transcript, { durationSec });
+    const { question, mode = 'general', durationSec } = request.body;
+    const spoken = request.body.takes ? readTakes(request.user.id, request.body.takes) : null;
+    if (request.body.takes && !spoken) return reply.code(400).send(BAD_TAKE);
+    const transcript = spoken?.transcript ?? request.body.transcript;
+    const metrics = analyzeSpeech(transcript, { durationSec, spoken });
     if (!metrics.sufficient) return { metrics, fluency: scoreSpeech(metrics), feedback: null, notice: SCORE_NOTICE };
 
     try {
@@ -72,7 +60,8 @@ export default async function (fastify) {
         relevance: question ? feedback.relevance : null,
         evidenceVerified: feedback.evidenceVerified,
       });
-      return { metrics, fluency, feedback, notice: SCORE_NOTICE };
+      const judgement = signReceipt('judgement', request.user.id, { feedback, text: textHash(transcript), question: question || null });
+      return { metrics, fluency, feedback, judgement, notice: SCORE_NOTICE };
     } catch (err) {
       // The measured metrics are still useful when the model is unavailable.
       if (err instanceof AiUnavailableError) {
@@ -80,6 +69,71 @@ export default async function (fastify) {
       }
       return sendAiError(reply, err);
     }
+  });
+
+  // What the interviewer or call coach says next. The app falls back to its written questions on any error.
+  fastify.post('/next', {
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: {
+      body: {
+        type: 'object',
+        required: ['mode', 'name', 'history'],
+        additionalProperties: false,
+        properties: {
+          mode: { type: 'string', enum: ['interview', 'call'] },
+          name: { type: 'string', enum: ['Meera', 'Arjun'] },
+          role: { type: 'string', maxLength: 80 },
+          round: { type: 'string', maxLength: 40 },
+          level: { type: 'string', maxLength: 80 },
+          context: { type: 'string', maxLength: 80 },
+          theme: { type: 'string', maxLength: 40 },
+          useResume: { type: 'boolean' },
+          history: {
+            type: 'array', maxItems: 40,
+            items: {
+              type: 'object', required: ['from', 'text'], additionalProperties: false,
+              properties: { from: { type: 'string', enum: ['ai', 'me'] }, text: { type: 'string', maxLength: 6000 } },
+            },
+          },
+        },
+      },
+    },
+  }, async (request, reply) => {
+    const { useResume, ...setup } = request.body;
+    try {
+      const resume = useResume && POSTGRES_URL ? await resumeSummary(db, request.user.id) : null;
+      return await nextTurn({ ...setup, role: setup.role || 'Software Engineer', resume });
+    } catch (err) {
+      return sendAiError(reply, err);
+    }
+  });
+
+  // The interviewer's answer to something said in the coding round.
+  fastify.post('/coding', {
+    config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+    schema: {
+      body: {
+        type: 'object',
+        required: ['name', 'problem', 'lang', 'code', 'history'],
+        additionalProperties: false,
+        properties: {
+          name: { type: 'string', enum: ['Meera', 'Arjun'] },
+          problem: { type: 'string', maxLength: 80 },
+          lang: { type: 'string', maxLength: 20 },
+          code: { type: 'string', maxLength: 50000 },
+          tests: { type: 'string', maxLength: 200 },
+          history: {
+            type: 'array', minItems: 1, maxItems: 60,
+            items: {
+              type: 'object', required: ['from', 'text'], additionalProperties: false,
+              properties: { from: { type: 'string', enum: ['ai', 'me'] }, text: { type: 'string', maxLength: 2000 } },
+            },
+          },
+        },
+      },
+    },
+  }, async (request, reply) => {
+    try { return await codingReply(request.body); } catch (err) { return sendAiError(reply, err); }
   });
 
   // Streams the AI reply as server-sent events: `data: {"delta":"..."}` and a final `data: [DONE]`.

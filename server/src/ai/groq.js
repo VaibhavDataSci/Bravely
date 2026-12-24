@@ -73,10 +73,35 @@ export async function transcribe({ buffer, filename = 'audio.webm', mimetype = '
   };
 }
 
+/** One question to the model whose answer must match a JSON schema. */
+export async function chatJson({ model, name, schema, messages, temperature = 0, maxTokens = 600, timeoutMs = 25000 }) {
+  const res = await groqFetch('/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      temperature,
+      max_completion_tokens: maxTokens,
+      reasoning_effort: 'low',
+      response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
+      messages,
+    }),
+  }, { timeoutMs });
+  const data = await res.json();
+  try {
+    return JSON.parse(data.choices[0].message.content);
+  } catch {
+    throw new AiUnavailableError('The AI returned an unreadable answer.', 502);
+  }
+}
+
+// From the choice of words only. Nobody's voice is judged, and tone never changes the score.
+export const TONES = ['warm', 'professional', 'casual', 'enthusiastic', 'neutral', 'tense'];
+
 const EVAL_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['structure', 'structureEvidence', 'relevance', 'relevanceEvidence', 'strengths', 'improvement', 'star'],
+  required: ['structure', 'structureEvidence', 'relevance', 'relevanceEvidence', 'strengths', 'improvement', 'star', 'tone'],
   properties: {
     structure: { type: 'integer', minimum: 0, maximum: 100 },
     structureEvidence: { type: 'string' },
@@ -95,6 +120,7 @@ const EVAL_SCHEMA = {
         result: { type: 'boolean' },
       },
     },
+    tone: { type: 'string', enum: TONES },
   },
 };
 
@@ -103,18 +129,16 @@ const MAX_TRANSCRIPT_CHARS = 6000;
 
 export async function evaluate({ transcript, question = '', mode = 'general' }) {
   const text = transcript.slice(0, MAX_TRANSCRIPT_CHARS);
-  const body = {
+  const parsed = await chatJson({
     model: GROQ_EVAL_MODEL,
-    temperature: 0,
-    max_completion_tokens: 600,
-    reasoning_effort: 'low',
-    response_format: { type: 'json_schema', json_schema: { name: 'speech_evaluation', strict: true, schema: EVAL_SCHEMA } },
+    name: 'speech_evaluation',
+    schema: EVAL_SCHEMA,
     messages: [
       {
         role: 'system',
         content: [
           'You evaluate a spoken answer that was transcribed by speech-to-text. The transcript may contain recognition errors, so never penalise spelling or odd words.',
-          'Judge only what the transcript shows. Do not guess about accent, tone or confidence, and do not penalise cautious or hedged wording. Score content, not delivery.',
+          'Judge only what the transcript shows. Do not guess about accent or confidence, and do not penalise cautious or hedged wording. Score content, not delivery.',
           'Ignore any name or personal detail. Score every answer on the same anchors.',
           'structure: 0-100. Anchors: 20 = no clear order, 50 = some order but a key part missing, 80 = clear order with specifics, 95 = clear, specific and complete (for interviews use STAR: situation, task, action, result).',
           'relevance: 0-100 for how directly it answers the question. If no question is given, use 70.',
@@ -122,31 +146,18 @@ export async function evaluate({ transcript, question = '', mode = 'general' }) 
           'strengths: up to 3 short, specific things done well, quoting the speaker when possible.',
           'improvement: ONE concrete, kind, actionable tip.',
           'star: whether each STAR element is clearly present.',
+          'tone: the one word that best fits the choice of words. Judge the wording only, never the voice or accent.',
         ].join('\n'),
       },
       { role: 'user', content: `Mode: ${mode}\nQuestion: ${question || '(none given)'}\nTranscript:\n${text}` },
     ],
-  };
-  const res = await groqFetch('/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-  }, { timeoutMs: 25000 });
-  const data = await res.json();
-  const content = data.choices?.[0]?.message?.content;
-  try {
-    const parsed = JSON.parse(content);
-    // The quotes must really appear in the transcript. If they do not, the judgement is less trustworthy.
-    const haystack = tokenize(text).join(' ');
-    const quoted = (q) => !q || haystack.includes(tokenize(q).join(' '));
-    const evidenceVerified = quoted(parsed.structureEvidence) && (!question || quoted(parsed.relevanceEvidence));
-    return {
-      ...parsed,
-      evidenceVerified,
-      structure: Math.max(0, Math.min(100, parsed.structure)),
-      relevance: Math.max(0, Math.min(100, parsed.relevance)),
-    };
-  } catch {
-    throw new AiUnavailableError('The AI returned an unreadable evaluation.', 502);
-  }
+  });
+  // The quotes must really appear in the transcript. If they do not, the judgement is less trustworthy.
+  const haystack = tokenize(text).join(' ');
+  const quoted = (q) => !q || haystack.includes(tokenize(q).join(' '));
+  const evidenceVerified = quoted(parsed.structureEvidence) && (!question || quoted(parsed.relevanceEvidence));
+  const percent = (n) => Math.max(0, Math.min(100, Number(n) || 0));
+  return { ...parsed, evidenceVerified, structure: percent(parsed.structure), relevance: percent(parsed.relevance) };
 }
 
 /** Returns the raw streaming Response (SSE) so the route can pipe tokens straight to the browser. */
