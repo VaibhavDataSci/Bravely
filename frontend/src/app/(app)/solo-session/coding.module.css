@@ -50,7 +50,7 @@
 .hintCard { padding: 14px; border-radius: 10px; margin-bottom: 10px; background: color-mix(in srgb, var(--bv-warning) 4%, transparent); border: 1px solid color-mix(in srgb, var(--bv-warning) 12%, transparent); }
 .hintLabel { font-size: 10px; color: var(--bv-warning); font-weight: 700; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
 .hintText { font-size: 13px; color: rgba(255,255,255,0.65); line-height: 1.6; }
-.hintBtn { padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; background: color-mix(in srgb, var(--bv-warning) 8%, transparent); color: var(--bv-warning); border: 1px solid color-mix(in srgb, var(--bv-warning) 20%, transparent); transition: all 0.2s; margin-top: 8px; }
+.hintBtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; background: color-mix(in srgb, var(--bv-warning) 8%, transparent); color: var(--bv-warning); border: 1px solid color-mix(in srgb, var(--bv-warning) 20%, transparent); transition: all 0.2s; margin-top: 8px; }
 .hintBtn:hover { background: color-mix(in srgb, var(--bv-warning) 15%, transparent); }
 
 /* TEST CASE CARDS */
@@ -71,10 +71,10 @@
 .langTab:hover { color: rgba(255,255,255,0.6); }
 .langTabActive { background: color-mix(in srgb, var(--bv-brand-solid) 15%, transparent) !important; color: var(--bv-brand) !important; }
 .editorBtns { display: flex; gap: 6px; }
-.runBtn { padding: 5px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.7); border: 1px solid rgba(255,255,255,0.1); transition: all 0.2s; }
+.runBtn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.7); border: 1px solid rgba(255,255,255,0.1); transition: all 0.2s; }
 .runBtn:hover { background: rgba(255,255,255,0.1); color: #fff; }
-.submitBtn { padding: 5px 18px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; background: linear-gradient(135deg, var(--bv-brand-solid), #6d28d9); color: #fff; border: 1px solid color-mix(in srgb, var(--bv-brand-solid) 40%, transparent); transition: all 0.2s; box-shadow: 0 0 20px color-mix(in srgb, var(--bv-brand-solid) 15%, transparent); }
-.submitBtn:hover { box-shadow: 0 0 30px color-mix(in srgb, var(--bv-brand-solid) 30%, transparent); transform: translateY(-1px); }
+.submitBtn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 18px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; background: var(--bv-brand-solid); color: #fff; border: 1px solid transparent; transition: background-color .15s; }
+.submitBtn:hover { background: color-mix(in srgb, var(--bv-brand-solid) 85%, white); }
 .editorFileName { display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,0.4); font-family: 'JetBrains Mono', monospace; padding: 4px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); background: rgba(255,255,255,0.01); }
 .fileDot { width: 7px; height: 7px; border-radius: 50%; background: var(--bv-brand); }
 .editorArea { flex: 1; display: flex; overflow: hidden; position: relative; background: #0d1017; }

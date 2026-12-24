@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import io from 'socket.io-client';
 import { getToken } from '../../lib/api';
+import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
 import { C, alpha } from '../../constants/theme';
 import { NeonButton } from '../shared';
 
@@ -300,16 +301,20 @@ export const VideoCall = ({ roomId, userId, mode = 'mock', onEndCall }) => {
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, padding: '24px 32px', background: 'linear-gradient(to top, rgba(3,7,18,1) 30%, transparent)' }}>
           <button 
             onClick={toggleMic}
+            aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+            aria-pressed={micMuted}
             style={{ width: 56, height: 56, borderRadius: '50%', background: micMuted ? 'color-mix(in srgb, var(--bv-error) 10%, transparent)' : 'rgba(var(--bv-ink-rgb), 0.05)', border: `1px solid ${micMuted ? C.red : C.borderMid}`, color: micMuted ? C.red : C.text, fontSize: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
           >
-            {micMuted ? '🔇' : '🎤'}
+            {micMuted ? <MicOff size={22} aria-hidden="true" /> : <Mic size={22} aria-hidden="true" />}
           </button>
           
           <button 
             onClick={toggleCam}
+            aria-label={camOff ? 'Turn camera on' : 'Turn camera off'}
+            aria-pressed={camOff}
             style={{ width: 56, height: 56, borderRadius: '50%', background: camOff ? 'color-mix(in srgb, var(--bv-error) 10%, transparent)' : 'rgba(var(--bv-ink-rgb), 0.05)', border: `1px solid ${camOff ? C.red : C.borderMid}`, color: camOff ? C.red : C.text, fontSize: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
           >
-            {camOff ? '🚫' : '📷'}
+            {camOff ? <VideoOff size={22} aria-hidden="true" /> : <Video size={22} aria-hidden="true" />}
           </button>
 
           <NeonButton 

@@ -1,6 +1,7 @@
 "use client";
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
+import { Check, Minus } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { MODE_LABELS, PART_LABELS, SCORE_NOTICE } from '@/lib/scoreNotice';
 import styles from './Report.module.css';
@@ -127,7 +128,7 @@ export default function ReportPage() {
               {feedback.star && (
                 <div className={styles.star} aria-label="Story structure">
                   {Object.entries(feedback.star).map(([k, on]) => (
-                    <span key={k} className={`${styles.chip} ${on ? styles.chipOn : ''}`}>{on ? '✓' : '–'} {k}</span>
+                    <span key={k} className={`${styles.chip} ${on ? styles.chipOn : ''}`}>{on ? <Check size={12} aria-hidden="true" /> : <Minus size={12} aria-hidden="true" />} {k}<span className="sr-only">{on ? ' present' : ' missing'}</span></span>
                   ))}
                 </div>
               )}

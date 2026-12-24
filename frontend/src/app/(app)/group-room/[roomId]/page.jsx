@@ -15,10 +15,10 @@ const GroupPage = () => {
   const [activeSpeak, setActiveSpeak] = React.useState(0);
 
   const participants = [
-    { name: 'Alex M.', role: 'You', avatar: '👤', score: 72, speaking: activeSpeak === 0 },
-    { name: 'Jordan K.', role: 'Candidate', avatar: '🧑', score: 65, speaking: activeSpeak === 1 },
-    { name: 'Sam L.', role: 'Candidate', avatar: '👩', score: 81, speaking: activeSpeak === 2 },
-    { name: 'Riley T.', role: 'Candidate', avatar: '🧔', score: 58, speaking: activeSpeak === 3 },
+    { name: 'Alex M.', role: 'You', score: 72, speaking: activeSpeak === 0 },
+    { name: 'Jordan K.', role: 'Candidate', score: 65, speaking: activeSpeak === 1 },
+    { name: 'Sam L.', role: 'Candidate', score: 81, speaking: activeSpeak === 2 },
+    { name: 'Riley T.', role: 'Candidate', score: 58, speaking: activeSpeak === 3 },
   ];
 
   return (

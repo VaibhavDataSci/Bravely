@@ -65,6 +65,14 @@ export function AuthProvider({ children }) {
   );
   const logout = useCallback(() => clearSession(''), [clearSession]);
 
+  // Re-reads the user after something changed it on the server (a saved session updates XP and streak).
+  const refreshUser = useCallback(async () => {
+    try {
+      const { user: me } = await api('/api/auth/me');
+      setUser(me);
+    } catch { /* keep the current user; the next page load retries */ }
+  }, []);
+
   // Local-only until the profile API exists (TODO(api): PUT /api/profile/resume).
   const updateProfileResume = useCallback((resumeData) => {
     setUser((prev) => (prev ? { ...prev, profileResume: resumeData } : null));
@@ -79,8 +87,8 @@ export function AuthProvider({ children }) {
 
   const value = useMemo(() => ({
     user, status, notice, isAuthenticated: status === 'authenticated',
-    login, signup, logout, retry: restore, updateProfileResume, removeProfileResume,
-  }), [user, status, notice, login, signup, logout, restore, updateProfileResume, removeProfileResume]);
+    login, signup, logout, retry: restore, refreshUser, updateProfileResume, removeProfileResume,
+  }), [user, status, notice, login, signup, logout, restore, refreshUser, updateProfileResume, removeProfileResume]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

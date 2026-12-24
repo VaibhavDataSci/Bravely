@@ -1,43 +1,48 @@
+// Role icons are lucide line icons, matching the rest of the app.
+import {
+  Activity, BarChart3, BrainCircuit, Briefcase, CalendarRange, ClipboardList, Cloud, CloudCog, Code2, Cpu, Database, FlaskConical, Landmark, Layers, Palette, PenTool, Rocket, ScanSearch, Server, Shapes, ShieldCheck, Smartphone, Sparkles, TrendingUp, UsersRound, Wrench,
+} from 'lucide-react';
+
 export const ROLE_CATEGORIES = {
   'Engineering': [
-    { id: 'swe', name: 'Software Engineer', icon: '💻' },
-    { id: 'be', name: 'Backend Engineer', icon: '⚙️' },
-    { id: 'fe', name: 'Frontend Developer', icon: '🎨' },
-    { id: 'fs', name: 'Full Stack Engineer', icon: '🔄' },
-    { id: 'sde', name: 'Software Development Engineer', icon: '🛠️' },
-    { id: 'mob', name: 'Mobile App Developer', icon: '📱' },
-    { id: 'emb', name: 'Embedded Systems Engineer', icon: '🔌' },
+    { id: 'swe', name: 'Software Engineer', icon: Code2 },
+    { id: 'be', name: 'Backend Engineer', icon: Server },
+    { id: 'fe', name: 'Frontend Developer', icon: Palette },
+    { id: 'fs', name: 'Full Stack Engineer', icon: Layers },
+    { id: 'sde', name: 'Software Development Engineer', icon: Wrench },
+    { id: 'mob', name: 'Mobile App Developer', icon: Smartphone },
+    { id: 'emb', name: 'Embedded Systems Engineer', icon: Cpu },
   ],
   'Cloud / DevOps': [
-    { id: 'cloud', name: 'Cloud Engineer', icon: '☁️' },
-    { id: 'devops', name: 'DevOps Engineer', icon: '🚀' },
-    { id: 'sre', name: 'Site Reliability Engineer', icon: '🔧' },
-    { id: 'cloudarch', name: 'Cloud Architect', icon: '🏛️' },
-    { id: 'clouddevops', name: 'Cloud DevOps Engineer', icon: '⛅' },
+    { id: 'cloud', name: 'Cloud Engineer', icon: Cloud },
+    { id: 'devops', name: 'DevOps Engineer', icon: Rocket },
+    { id: 'sre', name: 'Site Reliability Engineer', icon: Activity },
+    { id: 'cloudarch', name: 'Cloud Architect', icon: Landmark },
+    { id: 'clouddevops', name: 'Cloud DevOps Engineer', icon: CloudCog },
   ],
   'Data / AI': [
-    { id: 'da', name: 'Data Analyst', icon: '📊' },
-    { id: 'ds', name: 'Data Scientist', icon: '🔬' },
-    { id: 'mle', name: 'Machine Learning Engineer', icon: '🤖' },
-    { id: 'aie', name: 'AI Engineer', icon: '🧠' },
-    { id: 'de', name: 'Data Engineer', icon: '🗄️' },
+    { id: 'da', name: 'Data Analyst', icon: BarChart3 },
+    { id: 'ds', name: 'Data Scientist', icon: FlaskConical },
+    { id: 'mle', name: 'Machine Learning Engineer', icon: BrainCircuit },
+    { id: 'aie', name: 'AI Engineer', icon: Sparkles },
+    { id: 'de', name: 'Data Engineer', icon: Database },
   ],
   'Security': [
-    { id: 'secana', name: 'Security Analyst', icon: '🔍' },
-    { id: 'cyber', name: 'Cybersecurity Engineer', icon: '🛡️' },
+    { id: 'secana', name: 'Security Analyst', icon: ScanSearch },
+    { id: 'cyber', name: 'Cybersecurity Engineer', icon: ShieldCheck },
   ],
   'Management': [
-    { id: 'pm', name: 'Product Manager', icon: '📋' },
-    { id: 'projm', name: 'Project Manager', icon: '📅' },
-    { id: 'em', name: 'Engineering Manager', icon: '👔' },
+    { id: 'pm', name: 'Product Manager', icon: ClipboardList },
+    { id: 'projm', name: 'Project Manager', icon: CalendarRange },
+    { id: 'em', name: 'Engineering Manager', icon: UsersRound },
   ],
   'Business': [
-    { id: 'ba', name: 'Business Analyst', icon: '💼' },
-    { id: 'cons', name: 'Management Consultant', icon: '📈' },
+    { id: 'ba', name: 'Business Analyst', icon: Briefcase },
+    { id: 'cons', name: 'Management Consultant', icon: TrendingUp },
   ],
   'Design': [
-    { id: 'uiux', name: 'UI/UX Designer', icon: '🖌️' },
-    { id: 'prod_des', name: 'Product Designer', icon: '✏️' },
+    { id: 'uiux', name: 'UI/UX Designer', icon: PenTool },
+    { id: 'prod_des', name: 'Product Designer', icon: Shapes },
   ],
 };
 
@@ -57,10 +62,10 @@ export const EXPERIENCE_LEVELS = [
 ];
 
 export const INTERVIEW_ROUNDS = [
-  { id: 'hr', name: 'HR / Behavioral', icon: '🤝', desc: 'STAR questions, conflict resolution, teamwork' },
-  { id: 'technical', name: 'Technical', icon: '🔧', desc: 'Concept deep-dives, debugging, frameworks' },
-  { id: 'coding', name: 'Coding', icon: '💻', desc: 'DSA, LeetCode-style problems, live coding' },
-  { id: 'system_design', name: 'System Design', icon: '🏗️', desc: 'Scalability, architecture, distributed systems' },
+  { id: 'hr', name: 'HR / Behavioral', desc: 'STAR questions, conflict resolution, teamwork' },
+  { id: 'technical', name: 'Technical', desc: 'Concept deep-dives, debugging, frameworks' },
+  { id: 'coding', name: 'Coding', desc: 'DSA, LeetCode-style problems, live coding' },
+  { id: 'system_design', name: 'System Design', desc: 'Scalability, architecture, distributed systems' },
 ];
 
 // ── DYNAMIC INTERVIEW CONTEXTS BY ROLE CATEGORY ──

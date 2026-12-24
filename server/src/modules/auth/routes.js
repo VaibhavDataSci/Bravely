@@ -4,7 +4,7 @@ import { JWT_EXPIRES_IN } from '../../config/env.js';
 
 const BCRYPT_ROUNDS = 10;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PUBLIC_COLUMNS = 'id, email, name, role, plan, streak, preferences, "photoURL"';
+const PUBLIC_COLUMNS = 'id, email, name, role, plan, streak, xp, preferences, "photoURL", "createdAt"';
 
 // Compared against when the email is unknown so response time does not reveal which emails exist.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);

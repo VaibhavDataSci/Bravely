@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { Bot, Check, ChevronDown, ChevronUp, Lightbulb, Play, ArrowRight, Send, SquareTerminal } from 'lucide-react';
 import { C } from '@/constants/theme';
 import { getProblemsForSession, CODING_AI_MESSAGES, LANGUAGES } from './codingProblems';
 import s from './coding.module.css';
@@ -103,7 +104,7 @@ export default function CodingSession({ config, resume }) {
   const handleRun = useCallback(() => {
     if (!prob) return;
     setConOpen(true);
-    setOutput([{ type: 'info', text: '▶ Running tests...' }]);
+    setOutput([{ type: 'info', text: 'Running tests…' }]);
     setAiState('reviewing');
     pushAi('Running your solution against test cases...');
     setTimeout(() => {
@@ -111,7 +112,7 @@ export default function CodingSession({ config, resume }) {
       setResults(res);
       const pc = res.filter(r => r.pass).length;
       setOutput([
-        ...res.map(r => ({ type: r.pass ? 'success' : 'error', text: `Test ${r.i}: ${r.pass ? '✓ Pass' : '✗ Fail'} | Input: ${r.input} → Expected: ${r.expected}` })),
+        ...res.map(r => ({ type: r.pass ? 'success' : 'error', text: `Test ${r.i}: ${r.pass ? 'Pass' : 'Fail'} | Input: ${r.input} | Expected: ${r.expected}` })),
         { type: 'info', text: `${pc}/${res.length} passed` }
       ]);
       if (res.every(r => r.pass)) { setAiState('impressed'); pushAi(pick(CODING_AI_MESSAGES.goodSolution)); }
@@ -122,13 +123,13 @@ export default function CodingSession({ config, resume }) {
   const handleSubmit = useCallback(() => {
     if (!prob) return;
     setConOpen(true);
-    setOutput([{ type: 'info', text: '⏳ Submitting...' }]);
+    setOutput([{ type: 'info', text: 'Submitting…' }]);
     setAiState('evaluating');
     pushAi('Evaluating your solution...');
     setTimeout(() => {
       const sc = Math.floor(Math.random() * 30) + 65, pass = sc >= 80;
       setOutput([
-        { type: pass ? 'success' : 'warning', text: pass ? '✓ Accepted' : '✗ Wrong Answer' },
+        { type: pass ? 'success' : 'warning', text: pass ? 'Accepted' : 'Wrong answer' },
         { type: 'info', text: `Score: ${sc}/100 · Runtime: ${Math.floor(Math.random() * 80) + 20}ms · Memory: ${(Math.random() * 10 + 5).toFixed(1)} MB` }
       ]);
       setDone(true);
@@ -201,7 +202,7 @@ export default function CodingSession({ config, resume }) {
                 border: `1px solid ${LANG_COLORS[lang] || 'var(--bv-brand)'}30`,
               }}>{currentLang.icon}</span>
               {currentLang.name}
-              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', marginLeft: 2 }}>{langOpen ? '▲' : '▼'}</span>
+              {langOpen ? <ChevronUp size={14} aria-hidden="true" style={{ opacity: 0.5 }} /> : <ChevronDown size={14} aria-hidden="true" style={{ opacity: 0.5 }} />}
             </button>
 
             {/* Dropdown Panel */}
@@ -257,7 +258,7 @@ export default function CodingSession({ config, resume }) {
                         <div style={{ fontSize: 12, fontWeight: 600, color: lang === l.id ? 'var(--bv-brand)' : '#e2e8f0' }}>{l.name}</div>
                         <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.25)', fontFamily: 'JetBrains Mono' }}>{l.ext}</div>
                       </div>
-                      {lang === l.id && <span style={{ fontSize: 10, color: 'var(--bv-brand)' }}>✓</span>}
+                      {lang === l.id && <Check size={14} aria-hidden="true" style={{ color: 'var(--bv-brand)' }} />}
                     </button>
                   ))}
                 </div>
@@ -269,8 +270,8 @@ export default function CodingSession({ config, resume }) {
             <div className={s.timerDot} />
             <span className={s.timerText}>{fmt(time)}</span>
           </div>
-          <button className={s.runBtn} onClick={handleRun}>▶ Run</button>
-          <button className={s.submitBtn} onClick={handleSubmit}>Submit ↑</button>
+          <button className={s.runBtn} onClick={handleRun}><Play size={14} aria-hidden="true" /> Run</button>
+          <button className={s.submitBtn} onClick={handleSubmit}><Send size={14} aria-hidden="true" /> Submit</button>
         </div>
       </div>
 
@@ -330,7 +331,7 @@ export default function CodingSession({ config, resume }) {
                   <div className={s.hintText}>{h}</div>
                 </div>
               ))}
-              {hints < prob.hints.length && <button className={s.hintBtn} onClick={getHint}>💡 Reveal Next Hint</button>}
+              {hints < prob.hints.length && <button className={s.hintBtn} onClick={getHint}><Lightbulb size={14} aria-hidden="true" /> Reveal next hint</button>}
               {hints >= prob.hints.length && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.25)', fontStyle: 'italic' }}>No more hints.</div>}
             </>}
 
@@ -360,7 +361,7 @@ export default function CodingSession({ config, resume }) {
           <div className={s.editorFileName}>
             <div className={s.fileDot} />
             <span>solution{fileExt}</span>
-            <span style={{ color: 'var(--bv-warning)', marginLeft: 2 }}>●</span>
+            <span aria-label="Unsaved changes" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--bv-warning)', marginLeft: 4, display: 'inline-block' }} />
           </div>
 
           {/* Editor */}
@@ -376,10 +377,10 @@ export default function CodingSession({ config, resume }) {
           {/* Console toggle */}
           <div className={s.consoleBar} onClick={() => setConOpen(x => !x)}>
             <span className={s.consoleBarLabel}>
-              <span>⌘</span> Console
+              <SquareTerminal size={14} aria-hidden="true" /> Console
               {output.length > 0 && <span style={{ fontSize: 9, padding: '1px 6px', borderRadius: 4, background: 'color-mix(in srgb, var(--bv-brand-solid) 12%, transparent)', color: 'var(--bv-brand)' }}>{output.length}</span>}
             </span>
-            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)' }}>{conOpen ? '▼' : '▲'}</span>
+            {conOpen ? <ChevronDown size={14} aria-hidden="true" style={{ opacity: 0.4 }} /> : <ChevronUp size={14} aria-hidden="true" style={{ opacity: 0.4 }} />}
           </div>
 
           {/* Console output */}
@@ -407,7 +408,7 @@ export default function CodingSession({ config, resume }) {
           <div className={s.aiHeader}>
             <div className={s.aiAvatar}>
               <div className={s.aiPulse} />
-              🤖
+              <Bot size={20} strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div className={s.aiName}>Aria — AI Interviewer</div>
             <div className={s.aiStatus} style={{ color: ai.color }}>
@@ -438,7 +439,7 @@ export default function CodingSession({ config, resume }) {
             {rightTab === 'aiassist' && (
               <div style={{ padding: 10 }}>
                 <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 12 }}>AI will suggest optimizations and patterns based on your code.</div>
-                <button className={s.hintBtn} onClick={getHint}>💡 Get AI Suggestion</button>
+                <button className={s.hintBtn} onClick={getHint}><Lightbulb size={14} aria-hidden="true" /> Get AI suggestion</button>
               </div>
             )}
             {rightTab === 'review' && (
@@ -463,13 +464,13 @@ export default function CodingSession({ config, resume }) {
                 ))}
               </div>
               {done && idx < problems.length - 1 && (
-                <button onClick={nextProblem} style={{ marginTop: 8, width: '100%', padding: '8px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'linear-gradient(135deg, var(--bv-brand-solid), #6d28d9)', color: '#fff', border: 'none' }}>
-                  Next Problem →
+                <button onClick={nextProblem} style={{ marginTop: 8, width: '100%', padding: '8px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--bv-brand-solid)', color: '#fff', border: 'none' }}>
+                  Next problem <ArrowRight size={14} aria-hidden="true" style={{ verticalAlign: '-2px' }} />
                 </button>
               )}
               {done && idx >= problems.length - 1 && (
-                <button onClick={() => router.push('/report')} style={{ marginTop: 8, width: '100%', padding: '8px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'linear-gradient(135deg, #059669, #047857)', color: '#fff', border: 'none' }}>
-                  Finish Session ✓
+                <button onClick={() => router.push('/report')} style={{ marginTop: 8, width: '100%', padding: '8px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--bv-success)', color: '#fff', border: 'none' }}>
+                  Finish session <Check size={14} aria-hidden="true" style={{ verticalAlign: '-2px' }} />
                 </button>
               )}
             </div>

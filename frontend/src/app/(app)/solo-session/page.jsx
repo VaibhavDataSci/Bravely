@@ -1,9 +1,11 @@
 "use client";
 import { useRouter } from 'next/navigation';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Mic, Square } from 'lucide-react';
 import { C } from '@/constants/theme';
 import { NeonButton, GlassCard, Tag, AIAvatar, MicWave } from '@/components/shared';
 import { api, ApiError } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 import { useRecorder, audioForm } from '@/lib/useRecorder';
 import styles from './SoloSession.module.css';
 
@@ -59,6 +61,7 @@ const messageFor = (err) => (err instanceof ApiError ? err.message : 'Something 
 
 const SoloPage = () => {
   const router = useRouter();
+  const { refreshUser } = useAuth();
   const [config] = useState(() => {
     if (typeof window === 'undefined') return DEFAULT_CONFIG;
     try {
@@ -163,6 +166,7 @@ const SoloPage = () => {
         feedback = (await api('/api/ai/evaluate', { method: 'POST', body: { transcript, mode: 'interview', durationSec } })).feedback;
       } catch { /* degraded: save without model feedback */ }
       await api('/api/sessions', { method: 'POST', body: { transcript, mode: 'interview', topic: roleName, durationSec, feedback } });
+      await refreshUser();
       router.push('/report');
     } catch (err) {
       setError(`${messageFor(err)} Your answers are still on screen. Try ending the session again.`);
@@ -262,9 +266,9 @@ const SoloPage = () => {
             style={{
               width: 48, height: 48, borderRadius: '50%', border: 'none', cursor: processing || saving ? 'not-allowed' : 'pointer',
               background: recording ? C.error : 'var(--accent)',
-              color: 'var(--bv-s0)', fontSize: 18, opacity: processing || saving ? 0.5 : 1, transition: 'background-color .15s',
+              color: 'var(--bv-s0)', display: 'grid', placeItems: 'center', opacity: processing || saving ? 0.5 : 1, transition: 'background-color .15s',
             }}
-          >{recording ? '■' : '🎙'}</button>
+          >{recording ? <Square size={18} fill="currentColor" aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}</button>
           {phase === 'reviewed' && !isLast && <NeonButton size="sm" onClick={nextQuestion}>Next question</NeonButton>}
           <NeonButton size="sm" onClick={endSession} disabled={saving || processing}>
             {saving ? 'Saving…' : answers.length ? (isLast && phase === 'reviewed' ? 'Finish & see report' : 'End & see report') : 'Leave'}

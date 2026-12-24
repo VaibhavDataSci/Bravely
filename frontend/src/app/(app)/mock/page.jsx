@@ -1,6 +1,7 @@
 "use client";
 import React from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { Bot, Users } from 'lucide-react';
 import { C } from '@/constants/theme';
 import { GlassCard } from '@/components/shared';
 
@@ -41,7 +42,7 @@ export default function MockModeSelection() {
             background: `linear-gradient(180deg, rgba(7, 8, 22, 0.6) 0%, rgba(3, 4, 11, 0.8) 100%)`,
             transition: 'all 0.3s ease'
           }}>
-            <div style={{ fontSize: 64, marginBottom: 24, filter: `drop-shadow(0 0 10px color-mix(in srgb, var(--bv-brand) 20%, transparent))` }}>🤖</div>
+            <div aria-hidden="true" style={{ width: 64, height: 64, margin: '0 auto 24px', borderRadius: 16, display: 'grid', placeItems: 'center', background: 'var(--bv-s3)', border: '1px solid var(--bv-border)', color: C.primary }}><Bot size={30} strokeWidth={1.6} /></div>
             <h2 style={{ fontSize: 22, fontWeight: 700, color: C.primary, marginBottom: 12 }}>AI Interviewer</h2>
             <p style={{ fontSize: 14, color: C.textMuted, lineHeight: 1.5 }}>
               Practice anytime with our intelligent 3D avatar. Get instant, personalized feedback on your performance.
@@ -73,7 +74,7 @@ export default function MockModeSelection() {
             background: `linear-gradient(180deg, rgba(7, 8, 22, 0.6) 0%, rgba(3, 4, 11, 0.8) 100%)`,
             transition: 'all 0.3s ease'
           }}>
-            <div style={{ fontSize: 64, marginBottom: 24, filter: `drop-shadow(0 0 10px color-mix(in srgb, var(--bv-brand-solid) 20%, transparent))` }}>👥</div>
+            <div aria-hidden="true" style={{ width: 64, height: 64, margin: '0 auto 24px', borderRadius: 16, display: 'grid', placeItems: 'center', background: 'var(--bv-s3)', border: '1px solid var(--bv-border)', color: C.primary }}><Users size={30} strokeWidth={1.6} /></div>
             <h2 style={{ fontSize: 22, fontWeight: 700, color: C.secondary, marginBottom: 12 }}>Peer Interview</h2>
             <p style={{ fontSize: 14, color: C.textMuted, lineHeight: 1.5 }}>
               Connect with real users in real-time. Practice behavioral and technical interviews via live video.

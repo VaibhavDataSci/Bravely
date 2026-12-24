@@ -157,11 +157,13 @@ export function SearchableRoleDropdown({ value, onChange }) {
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(role)}
                   style={{
-                    padding: '9px 10px', borderRadius: 6, fontSize: 14, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', gap: 10,
+                    padding: '8px 10px', borderRadius: 6, fontSize: 14, cursor: 'pointer',
                     color: 'var(--bv-t1)', fontWeight: value?.id === role.id ? 600 : 400,
                     background: isActive ? 'var(--bv-s4)' : 'transparent',
                   }}
                 >
+                  {role.icon && <role.icon size={16} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--bv-t3)' }} />}
                   {role.name}
                 </div>
               );

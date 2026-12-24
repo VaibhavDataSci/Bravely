@@ -2,7 +2,7 @@ import { LayoutDashboard, Target, Mic, Users, Code2, TrendingUp, MessagesSquare 
 
 // `match` lists the first path segment(s) that belong to each destination.
 export const PRIMARY_NAV = [
-  { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, accent: 'var(--bv-brand)', match: ['dashboard'], action: { label: 'Start interview', href: '/solo-select' } },
+  { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, accent: 'var(--bv-brand)', match: ['dashboard'] },
   { id: 'interview', label: 'Interview', href: '/solo-select', icon: Target, accent: 'var(--bv-interview)', match: ['solo-select', 'solo-session', 'mock', 'mock-room'] },
   { id: 'daily', label: 'Daily Practice', href: '/daily-practice', icon: Mic, accent: 'var(--bv-daily)', match: ['daily-practice'] },
   { id: 'peer', label: 'Peer Practice', href: '/peer-practice', icon: Users, accent: 'var(--bv-peer)', match: ['peer-practice', 'p2p'] },

@@ -1,6 +1,7 @@
 "use client";
 import React, { useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { Zap } from 'lucide-react';
 import { C, alpha } from '../../constants/theme';
 import { GlassCard, NeonButton, Tag } from '../shared';
 
@@ -125,7 +126,7 @@ export const RoomList = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2 style={{ fontSize: 20, fontWeight: 700, color: C.text, letterSpacing: '-0.02em' }}>Active Public Rooms</h2>
         <NeonButton size="sm" onClick={() => router.push('/group-room/quick-join')}>
-          ⚡ Quick Join
+          <Zap size={14} aria-hidden="true" /> Quick join
         </NeonButton>
       </div>
       

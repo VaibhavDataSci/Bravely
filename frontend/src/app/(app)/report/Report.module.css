@@ -21,7 +21,7 @@
 .list { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.55; color: var(--bv-t2); }
 .quote { margin-top: 8px; padding-left: 12px; border-left: 2px solid var(--bv-border); font-size: 13px; color: var(--bv-t3); font-style: italic; }
 .star { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { padding: 4px 12px; border-radius: 999px; font-size: 12px; border: 1px solid var(--bv-border); color: var(--bv-t3); }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; font-size: 12px; border: 1px solid var(--bv-border); color: var(--bv-t3); }
 .chipOn { color: var(--bv-t1); border-color: var(--bv-brand); }
 .transcript { font-size: 14px; line-height: 1.7; color: var(--bv-t2); white-space: pre-wrap; }
 .notice { font-size: 12px; line-height: 1.6; color: var(--bv-t3); padding: 12px 14px; border-radius: 8px; background: var(--bv-s1); border: 1px solid var(--bv-border); }
