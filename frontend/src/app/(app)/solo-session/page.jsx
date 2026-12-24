@@ -1,54 +1,35 @@
 "use client";
 import { useRouter } from 'next/navigation';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Mic, Square } from 'lucide-react';
-import { C } from '@/constants/theme';
-import { NeonButton, GlassCard, Tag, AIAvatar, MicWave } from '@/components/shared';
+import { AlertCircle, ArrowRight, Check, Clock, Mic, RotateCcw, Square, Video, VideoOff, Volume2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRecorder, audioForm } from '@/lib/useRecorder';
+import { InterviewerOrb } from '@/components/practice/InterviewerOrb';
 import styles from './SoloSession.module.css';
 
-const CameraPreview = () => {
-  const videoRef = useRef(null);
-  useEffect(() => {
-    let stream;
-    navigator.mediaDevices?.getUserMedia({ video: true }).then((s) => {
-      stream = s;
-      if (videoRef.current) videoRef.current.srcObject = s;
-    }).catch(() => { /* camera is optional: practice works with audio only */ });
-    return () => stream?.getTracks().forEach((t) => t.stop());
-  }, []);
-  return (
-    <div className={styles.camera}>
-      <video ref={videoRef} autoPlay playsInline muted />
-      <div className={styles.cameraTag}>You</div>
-    </div>
-  );
-};
-
 const questionBank = {
-  'se': [
+  se: [
     'Tell me about a challenging bug you fixed and how you approached it.',
     'How do you handle performance bottlenecks in a web application?',
     'Explain the difference between REST and GraphQL.',
   ],
-  'pm': [
+  pm: [
     'How do you prioritize features when there are conflicting requests?',
     'Design an elevator system for a blind person.',
     'Tell me about a product you love and how you would improve it.',
   ],
-  'da': [
+  da: [
     'Explain p-value to a non-technical stakeholder.',
     'Describe how you would find the top users by engagement and what you would check first.',
     'How do you handle missing or corrupt data in a dataset?',
   ],
-  'hr': [
+  hr: [
     'Tell me about a time you failed and what you learned.',
     'Where do you see your career in 5 years?',
     'How do you handle conflicts with a team member?',
   ],
-  'sd': [
+  sd: [
     'How would you design a system like Twitter from scratch?',
     'Explain how a load balancer works and when you need one.',
     'Can you explain the CAP theorem and the trade-offs involved?',
@@ -58,8 +39,29 @@ const questionBank = {
 const DEFAULT_CONFIG = { role: 'Software Engineer', roleId: 'se', interviewRound: 'technical' };
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const messageFor = (err) => (err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+const STATE_LABEL = { idle: 'Your turn', speaking: 'Interviewer speaking', listening: 'Listening', thinking: 'Thinking' };
 
-const SoloPage = () => {
+function SelfView() {
+  const videoRef = useRef(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let stream;
+    navigator.mediaDevices?.getUserMedia({ video: true }).then((s) => {
+      stream = s;
+      if (videoRef.current) videoRef.current.srcObject = s;
+    }).catch(() => setFailed(true));
+    return () => stream?.getTracks().forEach((t) => t.stop());
+  }, []);
+  if (failed) return null;
+  return (
+    <div className={styles.cam}>
+      <video ref={videoRef} autoPlay playsInline muted aria-label="Your camera preview" />
+      <span className={styles.camTag}>You</span>
+    </div>
+  );
+}
+
+export default function SoloSessionPage() {
   const router = useRouter();
   const { refreshUser } = useAuth();
   const [config] = useState(() => {
@@ -80,13 +82,13 @@ const SoloPage = () => {
   const questions = questionBank[config.roleId] || questionBank.se;
 
   const [qIndex, setQIndex] = useState(0);
-  // idle -> (recording) -> processing -> reviewed
+  // idle -> recording -> processing -> reviewed
   const [phase, setPhase] = useState('idle');
   const [answers, setAnswers] = useState([]);
-  const [last, setLast] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [camOn, setCamOn] = useState(false);
   const [time, setTime] = useState(0);
   const processRef = useRef(null);
   const recorder = useRecorder({ onAutoStop: (rec) => processRef.current?.(rec) });
@@ -96,8 +98,7 @@ const SoloPage = () => {
     return () => clearInterval(t);
   }, []);
 
-  // The interviewer reads the question aloud with the browser's built-in voice. It is optional:
-  // when speech synthesis is missing, the question is still shown as text.
+  // The interviewer reads each question aloud with the browser's voice. Optional: the text is always shown.
   const speak = useCallback((text) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
@@ -119,11 +120,10 @@ const SoloPage = () => {
     setPhase('processing');
     setError(null);
     try {
-      const form = audioForm(rec.blob);
-      const result = await api('/api/ai/transcribe', { method: 'POST', body: form });
-      const answer = { question: questions[qIndex], transcript: result.transcript, durationSec: rec.durationSec, metrics: result.metrics, fluency: result.fluency, notice: result.notice };
-      setLast(answer);
-      setAnswers((prev) => [...prev, answer]);
+      const result = await api('/api/ai/transcribe', { method: 'POST', body: audioForm(rec.blob) });
+      const answer = { index: qIndex, question: questions[qIndex], transcript: result.transcript, durationSec: rec.durationSec, metrics: result.metrics, fluency: result.fluency, notice: result.notice };
+      // Re-recording a question replaces the earlier answer to it.
+      setAnswers((prev) => [...prev.filter((a) => a.index !== qIndex), answer].sort((a, b) => a.index - b.index));
       setPhase('reviewed');
     } catch (err) {
       setError(messageFor(err));
@@ -133,11 +133,9 @@ const SoloPage = () => {
 
   useEffect(() => { processRef.current = processRecording; }, [processRecording]);
 
-  const finishRecording = useCallback(async () => processRecording(await recorder.stop()), [processRecording, recorder]);
-
   const toggleMic = async () => {
     setError(null);
-    if (phase === 'recording') return finishRecording();
+    if (phase === 'recording') return processRecording(await recorder.stop());
     if (phase === 'processing') return;
     window.speechSynthesis?.cancel();
     setSpeaking(false);
@@ -145,14 +143,11 @@ const SoloPage = () => {
     if (ok) setPhase('recording');
   };
 
-  const nextQuestion = () => {
-    setLast(null);
-    setPhase('idle');
-    setQIndex((i) => Math.min(i + 1, questions.length - 1));
-  };
+  const nextQuestion = () => { setPhase('idle'); setQIndex((i) => Math.min(i + 1, questions.length - 1)); };
 
   const endSession = async () => {
     if (phase === 'recording') await recorder.stop();
+    window.speechSynthesis?.cancel();
     if (!answers.length) return router.push('/solo-select');
     setSaving(true);
     setError(null);
@@ -165,23 +160,24 @@ const SoloPage = () => {
       try {
         feedback = (await api('/api/ai/evaluate', { method: 'POST', body: { transcript, mode: 'interview', durationSec } })).feedback;
       } catch { /* degraded: save without model feedback */ }
-      await api('/api/sessions', { method: 'POST', body: { transcript, mode: 'interview', topic: roleName, durationSec, feedback } });
+      const { session } = await api('/api/sessions', { method: 'POST', body: { transcript, mode: 'interview', topic: roleName, durationSec, feedback } });
       await refreshUser();
-      router.push('/report');
+      router.push(`/report?id=${session.id}`);
     } catch (err) {
-      setError(`${messageFor(err)} Your answers are still on screen. Try ending the session again.`);
+      setError(`${messageFor(err)} Your answers are kept, so you can try finishing again.`);
       setSaving(false);
     }
   };
 
+  // Orb size follows the stage so the question never gets pushed off screen.
   const stageRef = useRef(null);
-  const [avatarSize, setAvatarSize] = useState(240);
+  const [orbSize, setOrbSize] = useState(240);
   useEffect(() => {
     const el = stageRef.current;
-    if (!el) return;
+    if (!el) return undefined;
     const measure = () => {
       const { width, height } = el.getBoundingClientRect();
-      setAvatarSize(Math.round(Math.max(140, Math.min(480, Math.min(width, height) * 0.72))));
+      setOrbSize(Math.round(Math.max(150, Math.min(320, width * 0.6, height * 0.42))));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -191,92 +187,124 @@ const SoloPage = () => {
 
   const recording = phase === 'recording';
   const processing = phase === 'processing';
-  const m = last?.metrics;
-  const f = last?.fluency;
-  const tiles = [
-    { l: 'Pace', v: m?.wpm ? `${m.wpm} wpm` : '—', note: m?.wpm ? m.pace : 'Answer to see' },
-    { l: 'Fillers', v: m ? `${m.fillers.counted}` : '—', note: m ? 'at least (often undercounted)' : 'Answer to see' },
-    { l: 'Fluency', v: f?.score != null ? `${f.score}` : '—', note: f?.score != null ? `${f.range[0]}–${f.range[1]} · ${f.band}` : (f?.reason ? 'Too short to score' : 'Answer to see') },
-  ];
-  const status = recording ? `Recording ${fmt(recorder.seconds)}` : processing ? 'Transcribing your answer…' : speaking ? 'Interviewer is speaking' : phase === 'reviewed' ? 'Review your answer' : 'Press the mic and answer';
+  const orbState = recording ? 'listening' : processing || saving ? 'thinking' : speaking ? 'speaking' : 'idle';
+  const current = answers.find((a) => a.index === qIndex);
   const isLast = qIndex === questions.length - 1;
+  const f = current?.fluency;
+  const m = current?.metrics;
 
   return (
     <div className={styles.root}>
-      <div className={styles.top}>
-        <div className={styles.group}>
-          <GlassCard style={{ padding: '8px 16px' }}>
-            <span style={{ fontSize: 12, color: C.textSecondary, fontFamily: 'JetBrains Mono' }}>
-              {roleName} · AI interviewer
-            </span>
-          </GlassCard>
+      <header className={styles.top}>
+        <div className={styles.brand}>
+          <strong>{roleName}</strong><span>· AI interview</span>
         </div>
-        <div className={styles.group}>
-          <GlassCard style={{ padding: '8px 18px', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: recording ? C.error : C.textMuted, animation: recording ? 'pulse-ring 1s ease infinite' : 'none' }} />
-            <span style={{ fontSize: 13, fontFamily: 'JetBrains Mono', color: recording ? C.error : C.textSecondary }}>
-              {recording ? 'REC' : 'SESSION'} {fmt(recording ? recorder.seconds : time)}
-            </span>
-          </GlassCard>
-          <Tag color={C.warning}>Question {qIndex + 1} of {questions.length}</Tag>
+        <div className={styles.steps} aria-label={`Question ${qIndex + 1} of ${questions.length}`}>
+          <div className={styles.stepBars} aria-hidden="true">
+            {questions.map((q, i) => (
+              <span key={q} data-state={answers.some((a) => a.index === i) ? 'done' : i === qIndex ? 'current' : 'todo'} />
+            ))}
+          </div>
+          <span>{qIndex + 1}/{questions.length}</span>
         </div>
-      </div>
-
-      <div className={styles.metrics} aria-live="polite">
-        {tiles.map(({ l, v, note }) => (
-          <GlassCard key={l} style={{ padding: '12px 16px', minWidth: 0 }}>
-            <div style={{ fontSize: 10, color: C.textMuted, textTransform: 'uppercase', marginBottom: 6 }}>{l}</div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: C.primary, fontFamily: 'JetBrains Mono' }}>{v}</div>
-            <div style={{ fontSize: 10, color: C.textMuted, marginTop: 2 }}>{note}</div>
-          </GlassCard>
-        ))}
-      </div>
-
-      <div className={styles.stage} ref={stageRef}>
-        <div className={styles.avatar}>
-          <AIAvatar size={avatarSize} speaking={speaking} />
+        <div className={styles.right}>
+          <span className={styles.timer} aria-label={`Session time ${fmt(time)}`}><Clock size={13} aria-hidden="true" />{fmt(time)}</span>
+          <button type="button" className="bv-icon-btn" onClick={() => setCamOn((c) => !c)} aria-pressed={camOn} aria-label={camOn ? 'Turn camera off' : 'Turn camera on'} title={camOn ? 'Turn camera off' : 'Show yourself (optional)'}>
+            {camOn ? <Video size={18} aria-hidden="true" /> : <VideoOff size={18} aria-hidden="true" />}
+          </button>
+          <button type="button" className="bv-btn bv-btn--ghost bv-btn--sm" onClick={endSession} disabled={saving}>
+            <X size={15} aria-hidden="true" /> <span className="bv-hide-sm">{answers.length ? 'End' : 'Leave'}</span>
+          </button>
         </div>
-        <CameraPreview />
-      </div>
+      </header>
 
-      <div className={styles.caption}>
-        <GlassCard style={{ padding: '16px clamp(16px, 3vw, 32px)', textAlign: 'center' }}>
-          <div className={styles.captionLabel} role="status">{status}</div>
-          <p className={styles.question}>&quot;{questions[qIndex]}&quot;</p>
-          {last && (
-            <div className={styles.result}>
-              <p className={styles.transcript}><strong>You said:</strong> {last.transcript}</p>
-              {f?.score == null && f?.reason && <p className={styles.hint}>{f.reason}</p>}
-              <p className={styles.notice}>{last.notice}</p>
+      <div className={styles.body}>
+        <main className={styles.stage} ref={stageRef}>
+          <div className={styles.orbWrap}>
+            <InterviewerOrb state={orbState} level={recorder.level} size={orbSize} />
+          </div>
+          <span className={styles.state} data-state={orbState} role="status" aria-live="polite">
+            <i aria-hidden="true" />
+            {recording ? `${STATE_LABEL.listening} · ${fmt(recorder.seconds)}` : saving ? 'Preparing your report…' : processing ? 'Transcribing your answer…' : STATE_LABEL[orbState]}
+          </span>
+          <h1 className={styles.question}>{questions[qIndex]}</h1>
+          {phase === 'idle' && !current && <p className={styles.hint}>Take a breath, then press the mic and answer out loud.</p>}
+
+          {current && phase !== 'recording' && phase !== 'processing' && (
+            <section className={styles.review} aria-label="Your answer">
+              <div className={styles.reviewTop}>
+                <div>
+                  <div className={styles.reviewScore}>{f?.score ?? '—'}</div>
+                  <div className="bv-caption">{f?.score != null ? `Likely ${f.range[0]}–${f.range[1]}` : 'Too short to score'}</div>
+                </div>
+                <div className={styles.reviewMetrics}>
+                  <span className="bv-badge">{m?.wpm ? `${m.wpm} wpm · ${m.pace}` : 'Pace not measured'}</span>
+                  <span className="bv-badge">{m ? `${m.fillers.counted}+ fillers` : '—'}</span>
+                  <span className="bv-badge">{m ? `${m.longPauses} long pauses` : '—'}</span>
+                </div>
+              </div>
+              {f?.score == null && f?.reason && <p className="bv-sub" style={{ marginTop: 8 }}>{f.reason}</p>}
+              <details className={styles.transcript}>
+                <summary>What you said</summary>
+                <p style={{ marginTop: 6 }}>{current.transcript}</p>
+              </details>
+            </section>
+          )}
+
+          {(error || recorder.error) && (
+            <div className={`bv-alert bv-alert--error ${styles.error}`} role="alert" style={{ display: 'flex', gap: 8 }}>
+              <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{error || recorder.error}</span>
             </div>
           )}
-          {(error || recorder.error) && <p className={styles.error} role="alert">{error || recorder.error}</p>}
-        </GlassCard>
+          {camOn && <SelfView />}
+        </main>
+
+        <aside className={styles.rail} aria-label="Session progress">
+          <h2 className={styles.railTitle}>This session</h2>
+          <ol className={styles.answers}>
+            {questions.map((q, i) => {
+              const a = answers.find((x) => x.index === i);
+              return (
+                <li key={q} className={styles.answer} data-pending={!a}>
+                  <span className={styles.qnum}>{a ? <Check size={12} aria-hidden="true" /> : i + 1}</span>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={q}>{q}</span>
+                  <b>{a ? (a.fluency?.score ?? '—') : ''}</b>
+                </li>
+              );
+            })}
+          </ol>
+          <div className={styles.tip}>
+            <strong>Shape your answer</strong>
+            Situation, what you did, and the result. Aim for 60 to 90 seconds.
+          </div>
+          <p className={styles.notice}>Scores are practice estimates from speech-to-text and AI, not a hiring assessment. Filler words are often undercounted.</p>
+        </aside>
       </div>
 
-      <div className={styles.controls}>
-        <GlassCard className={styles.controlsInner}>
-          <MicWave active={recording} />
-          <button
-            type="button"
-            onClick={toggleMic}
-            disabled={processing || saving}
-            aria-pressed={recording}
-            aria-label={recording ? 'Stop recording' : 'Start recording your answer'}
-            style={{
-              width: 48, height: 48, borderRadius: '50%', border: 'none', cursor: processing || saving ? 'not-allowed' : 'pointer',
-              background: recording ? C.error : 'var(--accent)',
-              color: 'var(--bv-s0)', display: 'grid', placeItems: 'center', opacity: processing || saving ? 0.5 : 1, transition: 'background-color .15s',
-            }}
-          >{recording ? <Square size={18} fill="currentColor" aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}</button>
-          {phase === 'reviewed' && !isLast && <NeonButton size="sm" onClick={nextQuestion}>Next question</NeonButton>}
-          <NeonButton size="sm" onClick={endSession} disabled={saving || processing}>
-            {saving ? 'Saving…' : answers.length ? (isLast && phase === 'reviewed' ? 'Finish & see report' : 'End & see report') : 'Leave'}
-          </NeonButton>
-        </GlassCard>
-      </div>
+      <footer className={styles.dock}>
+        <div className={styles.side}>
+          <button type="button" className="bv-btn bv-btn--ghost" onClick={() => speak(questions[qIndex])} disabled={recording || processing}>
+            <Volume2 size={16} aria-hidden="true" /> <span className={styles.sideLabel}>Repeat question</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          className={styles.mic}
+          data-recording={recording}
+          onClick={toggleMic}
+          disabled={processing || saving}
+          aria-pressed={recording}
+          aria-label={recording ? 'Stop and submit your answer' : current ? 'Record your answer again' : 'Start answering'}
+        >
+          {recording ? <Square size={22} fill="currentColor" aria-hidden="true" /> : current ? <RotateCcw size={24} aria-hidden="true" /> : <Mic size={26} aria-hidden="true" />}
+        </button>
+        <div className={styles.side}>
+          {current && !recording && !processing && (isLast
+            ? <button type="button" className="bv-btn bv-btn--primary" onClick={endSession} disabled={saving}>{saving ? 'Saving…' : <>Finish <ArrowRight size={16} aria-hidden="true" /></>}</button>
+            : <button type="button" className="bv-btn bv-btn--primary" onClick={nextQuestion}><span className={styles.sideLabel}>Next question</span> <ArrowRight size={16} aria-hidden="true" /></button>)}
+        </div>
+      </footer>
     </div>
   );
-};
-
-export default SoloPage;
+}

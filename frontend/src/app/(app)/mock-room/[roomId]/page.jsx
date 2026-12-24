@@ -2,7 +2,7 @@
 import { useRouter, useParams } from 'next/navigation';
 import React, { useState, useEffect, useRef } from 'react';
 import { C } from '@/constants/theme';
-import { NeonButton, GlassCard, AIAvatar } from '@/components/shared';
+import { NeonButton, GlassCard } from '@/components/shared';
 import { VideoCall } from '@/components/video/VideoCall';
 import { useAuth } from '@/contexts/AuthContext';
 
