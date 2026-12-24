@@ -88,7 +88,7 @@ export default function HumanStage({ speaking = false }) {
     >
       <hemisphereLight args={['#dfe4ff', '#1a1c28', 0.9]} />
       <directionalLight position={[2, 3, 3]} intensity={2.2} />
-      <directionalLight position={[-3, 1.5, -2]} intensity={0.8} color="#3FB7C5" />
+      <directionalLight position={[-3, 1.5, -2]} intensity={0.8} color="#34C08B" />
       <Suspense fallback={null}>
         <Human speaking={speaking} />
       </Suspense>

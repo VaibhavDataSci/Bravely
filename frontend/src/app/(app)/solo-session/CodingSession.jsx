@@ -1,9 +1,10 @@
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, Check, ChevronDown, ChevronUp, Lightbulb, Play, ArrowRight, Send, SquareTerminal } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Lightbulb, Play, ArrowRight, Send, SquareTerminal } from 'lucide-react';
 import { C } from '@/constants/theme';
 import { getProblemsForSession, CODING_AI_MESSAGES, LANGUAGES } from './codingProblems';
+import { InterviewerOrb } from '@/components/practice/InterviewerOrb';
 import s from './coding.module.css';
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -406,10 +407,8 @@ export default function CodingSession({ config, resume }) {
         <div className={s.rightPanel}>
           {/* AI Avatar Header */}
           <div className={s.aiHeader}>
-            <div className={s.aiAvatar}>
-              <div className={s.aiPulse} />
-              <Bot size={20} strokeWidth={1.75} aria-hidden="true" />
-            </div>
+            {/* Same voice orb as the other interview screens, so the AI has one consistent look. */}
+            <InterviewerOrb state={['reviewing', 'evaluating'].includes(aiState) ? 'thinking' : aiState === 'intro' ? 'speaking' : 'idle'} size={72} label="AI interviewer" />
             <div className={s.aiName}>Aria — AI Interviewer</div>
             <div className={s.aiStatus} style={{ color: ai.color }}>
               <div className={s.aiStatusDot} style={{ background: ai.color }} />

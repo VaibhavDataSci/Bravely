@@ -19,15 +19,16 @@
   --color-bravely-border: var(--bv-border-subtle);
 }
 
-/* Bravely design tokens: single source of truth. Cool slate, low chroma.
-   Contrast on card (s2): t1 15.4, t2 8.0, t3 4.55 (AA), t4 2.6 (decorative only). */
+/* Bravely design tokens: single source of truth.
+   Palette "Ink + Emerald + Gold": deep green-black ink, emerald for actions, gold reserved for rewards
+   (XP, streaks, achievements). Contrast on card (s2): t1 13.5, t2 7.6, t3 5.0 (AA), t4 decorative only. */
 :root {
   /* Surfaces */
-  --bv-s0: #0D1625;
-  --bv-s1: #111E30;
-  --bv-s2: #152538;
-  --bv-s3: #1A2D43;
-  --bv-s4: #21364E;
+  --bv-s0: #0E1714;
+  --bv-s1: #121D19;
+  --bv-s2: #16231F;
+  --bv-s3: #1C2C27;
+  --bv-s4: #24372F;
 
   /* Borders (white alpha adapts to any surface) */
   --bv-border-subtle: rgba(255, 255, 255, 0.06);
@@ -37,57 +38,57 @@
   --bv-glass-hover: rgba(255, 255, 255, 0.06);
 
   /* Text */
-  --bv-t1: #E8E3D8;
-  --bv-t2: #A9B3BD;
-  --bv-t3: #7C8895;
-  --bv-t4: #566475;
+  --bv-t1: #EDEAE2;
+  --bv-t2: #A8B4AE;
+  --bv-t3: #84928B;
+  --bv-t4: #5A6862;
 
-  /* Brand: from the logo sheet (#0D1625 #12304A #1E5C6B #3FB7C5 #E8E3D8). Solid fill takes white text. */
-  --bv-brand: #3FB7C5;
-  --bv-brand-hover: #5CC8D4;
-  --bv-brand-solid: #1E5C6B;
+  /* Brand. Primary buttons put ink (s0) text on --bv-brand; the solid fill takes white text. */
+  --bv-brand: #34C08B;
+  --bv-brand-hover: #4FD3A0;
+  --bv-brand-solid: #1F7A57;
 
-  /* Status */
-  --bv-success: #4CB782;
-  --bv-warning: #E0A23B;
-  --bv-error: #E5604F;
-  --bv-info: #5BA4E6;
+  /* Status. Warning doubles as the gold reward colour. */
+  --bv-success: #5CCB92;
+  --bv-warning: #E9B949;
+  --bv-error: #E8705F;
+  --bv-info: #6AAEEA;
 
   /* Workflow accents */
-  --bv-interview: #3FB7C5;
-  --bv-daily: #C8B48A;
+  --bv-interview: #34C08B;
+  --bv-daily: #D2BE8C;
   --bv-peer: #C98BB9;
-  --bv-coding: #6F9BE8;
-  --bv-growth: #7FBF9A;
+  --bv-coding: #7BA4EC;
+  --bv-growth: #8FD1AE;
 
-  /* Ink for translucent overlays: rgba(var(--bv-ink-rgb), 0.06). White on dark, navy on light. */
+  /* Ink for translucent overlays: rgba(var(--bv-ink-rgb), 0.06). White on dark, ink on light. */
   --bv-ink-rgb: 255, 255, 255;
   color-scheme: dark;
 }
 
 /* Light theme. Used when the user picks Light, or picks System and the OS is light.
-   Text and accents are darkened so each meets 4.5:1 on both #FFFFFF and #F4F1EA. */
+   Text and accents are darkened so each meets 4.5:1 on both #FFFFFF and #F5F3EC. */
 :root[data-theme="light"] {
-  --bv-s0: #F4F1EA; --bv-s1: #FBFAF6; --bv-s2: #FFFFFF; --bv-s3: #ECE8DF; --bv-s4: #E2DDD2;
-  --bv-border-subtle: rgba(13, 22, 37, 0.07); --bv-border: rgba(13, 22, 37, 0.12); --bv-border-strong: rgba(13, 22, 37, 0.20);
-  --bv-glass: rgba(13, 22, 37, 0.03); --bv-glass-hover: rgba(13, 22, 37, 0.06);
-  --bv-t1: #0D1625; --bv-t2: #3A4A5C; --bv-t3: #5B6878; --bv-t4: #8A95A2;
-  --bv-brand: #1B7381; --bv-brand-hover: #155E69; --bv-brand-solid: #1E5C6B;
-  --bv-success: #26744B; --bv-warning: #93600F; --bv-error: #B93C2B; --bv-info: #2A69B0;
-  --bv-interview: #1B7381; --bv-daily: #7A663A; --bv-peer: #8E4B7C; --bv-coding: #3762B0; --bv-growth: #367A53;
-  --bv-ink-rgb: 13, 22, 37;
+  --bv-s0: #F5F3EC; --bv-s1: #FBFAF6; --bv-s2: #FFFFFF; --bv-s3: #ECE9DF; --bv-s4: #E2DED2;
+  --bv-border-subtle: rgba(14, 23, 20, 0.07); --bv-border: rgba(14, 23, 20, 0.12); --bv-border-strong: rgba(14, 23, 20, 0.20);
+  --bv-glass: rgba(14, 23, 20, 0.03); --bv-glass-hover: rgba(14, 23, 20, 0.06);
+  --bv-t1: #0E1714; --bv-t2: #3B4A44; --bv-t3: #58665F; --bv-t4: #8A958F;
+  --bv-brand: #137653; --bv-brand-hover: #0F6346; --bv-brand-solid: #1F7A57;
+  --bv-success: #1D7A4E; --bv-warning: #8C6308; --bv-error: #B93C2B; --bv-info: #2A69B0;
+  --bv-interview: #137653; --bv-daily: #7A663A; --bv-peer: #8E4B7C; --bv-coding: #3762B0; --bv-growth: #2F7A55;
+  --bv-ink-rgb: 14, 23, 20;
   color-scheme: light;
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] {
-    --bv-s0: #F4F1EA; --bv-s1: #FBFAF6; --bv-s2: #FFFFFF; --bv-s3: #ECE8DF; --bv-s4: #E2DDD2;
-    --bv-border-subtle: rgba(13, 22, 37, 0.07); --bv-border: rgba(13, 22, 37, 0.12); --bv-border-strong: rgba(13, 22, 37, 0.20);
-    --bv-glass: rgba(13, 22, 37, 0.03); --bv-glass-hover: rgba(13, 22, 37, 0.06);
-    --bv-t1: #0D1625; --bv-t2: #3A4A5C; --bv-t3: #5B6878; --bv-t4: #8A95A2;
-    --bv-brand: #1B7381; --bv-brand-hover: #155E69; --bv-brand-solid: #1E5C6B;
-    --bv-success: #26744B; --bv-warning: #93600F; --bv-error: #B93C2B; --bv-info: #2A69B0;
-    --bv-interview: #1B7381; --bv-daily: #7A663A; --bv-peer: #8E4B7C; --bv-coding: #3762B0; --bv-growth: #367A53;
-    --bv-ink-rgb: 13, 22, 37;
+    --bv-s0: #F5F3EC; --bv-s1: #FBFAF6; --bv-s2: #FFFFFF; --bv-s3: #ECE9DF; --bv-s4: #E2DED2;
+    --bv-border-subtle: rgba(14, 23, 20, 0.07); --bv-border: rgba(14, 23, 20, 0.12); --bv-border-strong: rgba(14, 23, 20, 0.20);
+    --bv-glass: rgba(14, 23, 20, 0.03); --bv-glass-hover: rgba(14, 23, 20, 0.06);
+    --bv-t1: #0E1714; --bv-t2: #3B4A44; --bv-t3: #58665F; --bv-t4: #8A958F;
+    --bv-brand: #137653; --bv-brand-hover: #0F6346; --bv-brand-solid: #1F7A57;
+    --bv-success: #1D7A4E; --bv-warning: #8C6308; --bv-error: #B93C2B; --bv-info: #2A69B0;
+    --bv-interview: #137653; --bv-daily: #7A663A; --bv-peer: #8E4B7C; --bv-coding: #3762B0; --bv-growth: #2F7A55;
+    --bv-ink-rgb: 14, 23, 20;
     color-scheme: light;
   }
 }

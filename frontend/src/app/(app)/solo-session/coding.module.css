@@ -125,3 +125,4 @@
 .consoleBarLabel { font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.25); text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 6px; }
 
 @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.1); } }
+.aiHeader canvas { margin: 0 auto 6px; }

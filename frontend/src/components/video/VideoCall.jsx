@@ -282,7 +282,7 @@ export const VideoCall = ({ roomId, userId, displayName, mode = 'mock', onEndCal
         .bv-vc-grid { flex: 1; min-height: 0; display: grid; gap: 16px; padding: 8px 24px 16px; align-content: stretch; }
         .bv-vc-tile { position: relative; min-height: 200px; border-radius: var(--bv-r-xl); overflow: hidden; background: var(--bv-s1); border: 1px solid var(--bv-border-subtle); display: grid; place-items: center; }
         .bv-vc-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-        .bv-vc-label { position: absolute; left: 12px; bottom: 12px; z-index: 1; height: 26px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; background: rgba(13, 22, 37, 0.7); color: #fff; font-size: 12px; font-weight: 500; }
+        .bv-vc-label { position: absolute; left: 12px; bottom: 12px; z-index: 1; height: 26px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; background: rgba(14, 23, 20, 0.72); color: #fff; font-size: 12px; font-weight: 500; }
         .bv-vc-avatar { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: var(--bv-brand-solid); color: #fff; font-size: 34px; font-weight: 600; }
         .bv-vc-waiting { border-style: dashed; background: transparent; text-align: center; }
         .bv-vc-waiting p { font-size: 14px; line-height: 1.6; color: var(--bv-t3); padding: 0 24px; }

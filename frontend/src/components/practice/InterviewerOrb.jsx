@@ -14,14 +14,14 @@ function rgba(hex, alpha) {
   const h = hex.replace('#', '');
   const full = h.length === 3 ? h.split('').map((x) => x + x).join('') : h;
   const n = parseInt(full.slice(0, 6), 16);
-  if (Number.isNaN(n)) return `rgba(63, 183, 197, ${alpha})`;
+  if (Number.isNaN(n)) return `rgba(52, 192, 139, ${alpha})`;
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
 function readColours(el) {
   const s = getComputedStyle(el);
   const v = (name, fallback) => s.getPropertyValue(name).trim() || fallback;
-  return { brand: v('--bv-brand', '#3FB7C5'), hover: v('--bv-brand-hover', '#5CC8D4'), solid: v('--bv-brand-solid', '#1E5C6B') };
+  return { brand: v('--bv-brand', '#34C08B'), hover: v('--bv-brand-hover', '#4FD3A0'), solid: v('--bv-brand-solid', '#1F7A57') };
 }
 
 export function InterviewerOrb({ state = 'idle', level = 0, size = 280, label }) {

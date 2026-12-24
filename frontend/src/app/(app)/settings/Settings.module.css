@@ -23,17 +23,17 @@
 .theme[data-selected="true"] { border-color: var(--bv-brand); box-shadow: 0 0 0 1px var(--bv-brand); }
 .themeLabel { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; margin-top: 4px; }
 /* Mini window previews. Fixed colours on purpose: they show the other theme, not the current one. */
-.preview { display: grid; grid-template-columns: 30% 1fr; grid-template-rows: 1fr 1fr; gap: 4px; height: 64px; padding: 6px; border-radius: 8px; background: #0D1625; }
-.preview span:nth-child(1) { grid-row: span 2; border-radius: 4px; background: #152538; }
-.preview span:nth-child(2) { border-radius: 4px; background: #1A2D43; }
-.preview span:nth-child(3) { border-radius: 4px; background: #3FB7C5; width: 50%; }
-.preview[data-variant="light"] { background: #F4F1EA; }
+.preview { display: grid; grid-template-columns: 30% 1fr; grid-template-rows: 1fr 1fr; gap: 4px; height: 64px; padding: 6px; border-radius: 8px; background: #0E1714; }
+.preview span:nth-child(1) { grid-row: span 2; border-radius: 4px; background: #16231F; }
+.preview span:nth-child(2) { border-radius: 4px; background: #1C2C27; }
+.preview span:nth-child(3) { border-radius: 4px; background: #34C08B; width: 50%; }
+.preview[data-variant="light"] { background: #F5F3EC; }
 .preview[data-variant="light"] span:nth-child(1) { background: #FFFFFF; }
-.preview[data-variant="light"] span:nth-child(2) { background: #ECE8DF; }
-.preview[data-variant="light"] span:nth-child(3) { background: #1B7381; }
-.preview[data-variant="system"] { background: linear-gradient(90deg, #0D1625 50%, #F4F1EA 50%); }
-.preview[data-variant="system"] span:nth-child(1) { background: #152538; }
-.preview[data-variant="system"] span:nth-child(2) { background: #ECE8DF; }
+.preview[data-variant="light"] span:nth-child(2) { background: #ECE9DF; }
+.preview[data-variant="light"] span:nth-child(3) { background: #137653; }
+.preview[data-variant="system"] { background: linear-gradient(90deg, #0E1714 50%, #F5F3EC 50%); }
+.preview[data-variant="system"] span:nth-child(1) { background: #16231F; }
+.preview[data-variant="system"] span:nth-child(2) { background: #ECE9DF; }
 
 .dl { display: grid; gap: 12px; margin-top: 16px; }
 .dl div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; font-size: 14px; }
