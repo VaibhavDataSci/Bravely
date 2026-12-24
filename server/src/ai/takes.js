@@ -1,0 +1,23 @@
+// A take is one recorded answer as this server heard it: its words and what was measured in the audio.
+import { randomUUID } from 'node:crypto';
+import { signReceipt, readReceipt } from './receipts.js';
+
+export const TAKES_SCHEMA = { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string', maxLength: 60000 } };
+export const BAD_TAKE = { error: 'That recording has expired. Please record your answer again.', code: 'bad_take' };
+
+export const signTake = (userId, { text, spokenSec, longPauses }) =>
+  signReceipt('take', userId, { id: randomUUID(), text, spokenSec, longPauses });
+
+/** Joins one or more takes in the order given. Returns null if any is not genuine or appears twice. */
+export function readTakes(userId, tokens) {
+  const takes = tokens.map((t) => readReceipt('take', userId, t));
+  if (takes.some((t) => !t)) return null;
+  const ids = takes.map((t) => t.id);
+  if (new Set(ids).size !== ids.length) return null;
+  return {
+    ids,
+    transcript: takes.map((t) => t.text).join(' '),
+    spokenSec: takes.reduce((s, t) => s + t.spokenSec, 0),
+    longPauses: takes.some((t) => t.longPauses == null) ? null : takes.reduce((s, t) => s + t.longPauses, 0),
+  };
+}
