@@ -4,8 +4,12 @@ import { analyzeSpeech } from '../../ai/metrics.js';
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 const MIN_AUDIO_BYTES = 2 * 1024;
 
+/** Without this an expired key or a used-up plan looks like "busy" to everyone and leaves no trace. */
+export const logAiError = (request, err) => request.log.warn({ status: err.status, detail: err.detail }, 'AI service failed');
+
 export function sendAiError(reply, err) {
   if (err instanceof AiUnavailableError) {
+    logAiError(reply.request, err);
     if (err.retryAfter) reply.header('retry-after', err.retryAfter);
     return reply.code(err.status).send({ error: err.message, code: err.status === 429 ? 'ai_busy' : 'ai_unavailable' });
   }

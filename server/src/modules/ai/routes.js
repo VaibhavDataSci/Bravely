@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream';
-import { hear, sendAiError } from './hear.js';
+import { hear, logAiError, sendAiError } from './hear.js';
 import { evaluate, chatStream, aiConfigured, AiUnavailableError } from '../../ai/groq.js';
 import { analyzeSpeech } from '../../ai/metrics.js';
 import { scoreSpeech } from '../../ai/scoring.js';
@@ -65,6 +65,7 @@ export default async function (fastify) {
     } catch (err) {
       // The measured metrics are still useful when the model is unavailable.
       if (err instanceof AiUnavailableError) {
+        logAiError(request, err);
         return { metrics, fluency: scoreSpeech(metrics), feedback: null, degraded: true, notice: SCORE_NOTICE };
       }
       return sendAiError(reply, err);

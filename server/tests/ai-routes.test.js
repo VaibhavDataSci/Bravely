@@ -185,3 +185,17 @@ test('the coding interviewer sees the code and is told not to solve it', async (
   for (const part of ['Arjun', 'Two Sum', 'def two_sum', '1 of 3 passed', 'Never write code']) assert.ok(messages[0].content.includes(part), part);
   assert.equal(messages.at(-1).content, 'Just give me the answer');
 });
+
+test('a failing AI service leaves its reason in the server log, never in the answer', async () => {
+  const lines = [];
+  const { default: buildApp } = await import('../src/app.js');
+  const logged = await buildApp({ logger: { level: 'warn', stream: { write: (line) => lines.push(JSON.parse(line)) } } });
+  mockGroq(() => new Response('invalid api key', { status: 401 }));
+  const ask = (url, payload) => logged.inject({ method: 'POST', url, headers: headers(), payload });
+  const next = await ask('/api/ai/next', { mode: 'call', name: 'Arjun', history: [] });
+  const judged = await ask('/api/ai/evaluate', { transcript: longText, durationSec: 60 });
+  await logged.close();
+  assert.deepEqual(lines.map((l) => l.detail), ['invalid api key', 'invalid api key']);
+  assert.equal(next.body.includes('api key') || judged.body.includes('api key'), false);
+  assert.equal(judged.json().feedback, null);
+});
