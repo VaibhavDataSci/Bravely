@@ -5,16 +5,9 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, CalendarDays, Chev
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { MODE_LABELS, PART_LABELS } from '@/lib/scoreNotice';
+import { PART_TIPS } from '@/lib/coaching';
 import styles from './Dashboard.module.css';
 
-const FOCUS_TIPS = {
-  pace: 'Aim for 120 to 160 words a minute. Pause briefly after each key point.',
-  fillers: 'Swap "um" and "like" for a short silent pause.',
-  vocabulary: 'Replace general words with specific, concrete ones.',
-  pauses: 'Long gaps break the flow. Plan your first sentence before you start.',
-  structure: 'Open with the point, give one example, close with the result.',
-  relevance: 'Answer the question that was asked first, then add detail.',
-};
 const MODE_ICONS = { interview: Target, daily: Mic, discussion: Users, general: Mic };
 const DAY_MS = 86400000;
 
@@ -184,7 +177,7 @@ export default function DashboardPage() {
             {weakest ? `Work on ${(PART_LABELS[weakest.part] || weakest.part).toLowerCase()}` : 'Record your first answer'}
           </p>
           <p className="bv-sub">
-            {weakest ? `${FOCUS_TIPS[weakest.part] || ''} It averages ${weakest.score}, your lowest area so far.`
+            {weakest ? `${PART_TIPS[weakest.part] || ''} It averages ${weakest.score}, your lowest area so far.`
               : 'Answer one interview question out loud. You get a score with a likely range and two things to try next.'}
           </p>
         </div>
