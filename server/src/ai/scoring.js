@@ -27,8 +27,15 @@ export function vocabularyScore(mattr) {
 }
 
 export function pauseScore(longPauses, wordCount) {
-  if (!wordCount) return null;
+  if (!wordCount || longPauses == null) return null;
   return clamp(100 - (longPauses / (wordCount / 100)) * 20);
+}
+
+/** How steady someone sounded, from three things that were measured. It is shown beside the score, never inside it. */
+export function steadiness({ pace, pauses, fillers }) {
+  const known = [[pace, 0.35], [pauses, 0.4], [fillers, 0.25]].filter(([v]) => v != null);
+  if (known.length < 3) return null;
+  return Math.round(known.reduce((s, [v, w]) => s + v * w, 0));
 }
 
 export function bandLabel(score) {
@@ -89,5 +96,6 @@ export function scoreSpeech(m, judged = {}) {
     band: bandLabel(score),
     confidence,
     parts,
+    steadiness: steadiness(parts),
   };
 }

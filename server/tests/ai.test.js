@@ -82,3 +82,13 @@ test('good confidence needs enough speech and a model judgement', () => {
   assert.equal(scoreSpeech(m, { structure: 70 }).confidence, 'good');
   assert.equal(scoreSpeech(m).confidence, 'fair');
 });
+
+test('pauses nobody measured stay unknown and steadiness needs all three measures', async () => {
+  const { steadiness, pauseScore } = await import('../src/ai/scoring.js');
+  const text = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
+  assert.equal(analyzeSpeech(text, { durationSec: 30 }).longPauses, null);
+  assert.equal(analyzeSpeech(text, { spoken: { spokenSec: 30, longPauses: 2 } }).longPauses, 2);
+  assert.equal(pauseScore(null, 60), null);
+  assert.equal(steadiness({ pace: 90, pauses: null, fillers: 80 }), null);
+  assert.equal(steadiness({ pace: 100, pauses: 100, fillers: 100 }), 100);
+});

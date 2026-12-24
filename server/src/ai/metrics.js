@@ -63,16 +63,19 @@ export function paceBand(wpm) {
  * @param {{durationSec?: number, words?: {word: string, start: number, end: number}[]}} [options]
  *   `words` are word timestamps from speech-to-text. They give a far better pace and pause estimate
  *   than the total recording length, which includes silence before and after speaking.
+ *   `spoken` is the same two numbers measured earlier: { spokenSec, longPauses }.
  */
-export function analyzeSpeech(transcript, { durationSec, words } = {}) {
+export function analyzeSpeech(transcript, { durationSec, words, spoken } = {}) {
   const tokens = tokenize(transcript);
   const wordCount = tokens.length;
   const fillers = countFillers(tokens);
 
-  let spokenSec = durationSec || 0;
-  let longPauses = 0;
+  let spokenSec = spoken?.spokenSec || durationSec || 0;
+  // null means nobody measured it, which is different from no long pauses.
+  let longPauses = spoken?.longPauses ?? null;
   if (Array.isArray(words) && words.length > 1) {
     spokenSec = words[words.length - 1].end - words[0].start;
+    longPauses = 0;
     for (let i = 1; i < words.length; i += 1) {
       if (words[i].start - words[i - 1].end >= 1.5) longPauses += 1;
     }
