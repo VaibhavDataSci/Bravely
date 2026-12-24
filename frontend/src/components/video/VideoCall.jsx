@@ -34,7 +34,7 @@ const VideoCard = ({ stream, isLocal, label, isActive }) => {
       <div style={{
         position: 'absolute', top: 16, left: 16, background: 'rgba(0,0,0,0.6)', 
         padding: '4px 12px', borderRadius: 6, fontSize: 12, color: '#fff', 
-        border: `1px solid rgba(255,255,255,0.1)`, zIndex: 2
+        border: `1px solid rgba(var(--bv-ink-rgb), 0.1)`, zIndex: 2
       }}>
         {label}
       </div>
@@ -273,13 +273,13 @@ export const VideoCall = ({ roomId, userId, mode = 'mock', onEndCall }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '24px 32px' }}>
           
           {/* Room Info */}
-          <div style={{ display: 'flex', background: 'rgba(255,255,255,0.03)', borderRadius: 12, padding: '8px 16px', border: `1px solid ${C.border}` }}>
+          <div style={{ display: 'flex', background: 'rgba(var(--bv-ink-rgb), 0.03)', borderRadius: 12, padding: '8px 16px', border: `1px solid ${C.border}` }}>
              <span style={{ color: C.text, fontFamily: 'inherit', fontWeight: 600 }}>Room: {roomId}</span>
              <span style={{ color: C.textMuted, marginLeft: 16, borderLeft: `1px solid ${C.border}`, paddingLeft: 16 }}>Participants: {totalUsers}</span>
           </div>
 
           {/* Timer Display */}
-          <div style={{ padding: '8px 16px', background: 'rgba(255,255,255,0.02)', border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, fontFamily: 'JetBrains Mono', fontSize: 18, fontWeight: 700 }}>
+          <div style={{ padding: '8px 16px', background: 'rgba(var(--bv-ink-rgb), 0.02)', border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, fontFamily: 'JetBrains Mono', fontSize: 18, fontWeight: 700 }}>
             <span style={{ color: C.red, marginRight: 8, animation: 'pulse-ring 2s infinite' }}>●</span>
             {timer}
           </div>
@@ -300,14 +300,14 @@ export const VideoCall = ({ roomId, userId, mode = 'mock', onEndCall }) => {
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, padding: '24px 32px', background: 'linear-gradient(to top, rgba(3,7,18,1) 30%, transparent)' }}>
           <button 
             onClick={toggleMic}
-            style={{ width: 56, height: 56, borderRadius: '50%', background: micMuted ? 'color-mix(in srgb, var(--bv-error) 10%, transparent)' : 'rgba(255,255,255,0.05)', border: `1px solid ${micMuted ? C.red : C.borderMid}`, color: micMuted ? C.red : C.text, fontSize: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
+            style={{ width: 56, height: 56, borderRadius: '50%', background: micMuted ? 'color-mix(in srgb, var(--bv-error) 10%, transparent)' : 'rgba(var(--bv-ink-rgb), 0.05)', border: `1px solid ${micMuted ? C.red : C.borderMid}`, color: micMuted ? C.red : C.text, fontSize: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
           >
             {micMuted ? '🔇' : '🎤'}
           </button>
           
           <button 
             onClick={toggleCam}
-            style={{ width: 56, height: 56, borderRadius: '50%', background: camOff ? 'color-mix(in srgb, var(--bv-error) 10%, transparent)' : 'rgba(255,255,255,0.05)', border: `1px solid ${camOff ? C.red : C.borderMid}`, color: camOff ? C.red : C.text, fontSize: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
+            style={{ width: 56, height: 56, borderRadius: '50%', background: camOff ? 'color-mix(in srgb, var(--bv-error) 10%, transparent)' : 'rgba(var(--bv-ink-rgb), 0.05)', border: `1px solid ${camOff ? C.red : C.borderMid}`, color: camOff ? C.red : C.text, fontSize: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
           >
             {camOff ? '🚫' : '📷'}
           </button>

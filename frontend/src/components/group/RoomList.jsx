@@ -48,7 +48,7 @@ const RoomCard = ({ room }) => {
       style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         padding: '16px 20px',
-        background: hover && !isFull ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)',
+        background: hover && !isFull ? 'rgba(var(--bv-ink-rgb), 0.06)' : 'rgba(var(--bv-ink-rgb), 0.02)',
         borderRadius: 16,
         border: `1px solid ${hover && !isFull ? C.cyan : C.border}`,
         transform: hover && !isFull ? 'scale(1.02) translateY(-2px)' : 'scale(1) translateY(0)',

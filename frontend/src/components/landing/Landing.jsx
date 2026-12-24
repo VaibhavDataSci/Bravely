@@ -148,8 +148,10 @@ export default function Landing() {
     <div ref={root} className={styles.page}>
       <header className={styles.nav}>
         <Link href="/" className={styles.brand}>
-          <img src="/brand/bravely-lockup.png" alt="Bravely" />
-          <span className="sr-only">Home</span>
+          {/* Wordmark is live text so it follows the theme; the PNG lockup's wordmark is light-only. */}
+          <img src="/brand/bravely-mark.png" alt="" />
+          <span>Bravely</span>
+          <span className="sr-only">, home</span>
         </Link>
         <nav className={styles.navLinks} aria-label="Sections">
           <a className={styles.navLink} href="#paths">Skills</a>

@@ -221,7 +221,7 @@ const P2PPage = () => {
                       <span style={{ fontSize: 11, color: C.textSecondary }}>{l}</span>
                       <span style={{ fontSize: 12, fontFamily: 'JetBrains Mono', color: c, fontWeight: 700 }}>{raw ? v : `${v}%`}</span>
                     </div>
-                    <div style={{ height: 3, background: 'rgba(255,255,255,0.05)', borderRadius: 2 }}>
+                    <div style={{ height: 3, background: 'rgba(var(--bv-ink-rgb), 0.05)', borderRadius: 2 }}>
                       <div style={{ height: '100%', width: `${raw ? (v / max) * 100 : v}%`, background: c, borderRadius: 2, transition: 'width 0.8s ease' }} />
                     </div>
                   </div>

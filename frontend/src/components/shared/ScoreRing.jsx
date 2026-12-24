@@ -9,7 +9,7 @@ const ScoreRing = ({ value, label, color = C.primary, size = 100 }) => {
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
       <div style={{ position: 'relative', width: size, height: size }}>
         <svg width={size} height={size} viewBox="0 0 90 90" style={{ transform: 'rotate(-90deg)' }}>
-          <circle cx="45" cy="45" r={r} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="6" />
+          <circle cx="45" cy="45" r={r} fill="none" stroke="rgba(var(--bv-ink-rgb), 0.05)" strokeWidth="6" />
           <circle cx="45" cy="45" r={r} fill="none" stroke={color} strokeWidth="6"
             strokeDasharray={`${dash} ${c}`} strokeLinecap="round"
             style={{ filter: `drop-shadow(0 0 6px ${color})`, transition: 'stroke-dasharray 1s ease' }} />

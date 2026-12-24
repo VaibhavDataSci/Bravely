@@ -13,7 +13,7 @@ export default function GroupLobbyPage() {
         {/* Header */}
         <div style={{
           padding: '24px 32px',
-          background: 'rgba(255,255,255,0.02)',
+          background: 'rgba(var(--bv-ink-rgb), 0.02)',
           backdropFilter: 'blur(12px)',
           borderRadius: 16,
           border: `1px solid ${C.borderMid}`

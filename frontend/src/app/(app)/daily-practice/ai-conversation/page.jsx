@@ -32,7 +32,7 @@ const ProgressBar = ({ label, value, color }) => (
       <span style={{ fontSize: '0.85rem', color: C.textSecondary, fontWeight: 500 }}>{label}</span>
       <span style={{ fontSize: '0.85rem', color: C.textPrimary, fontWeight: 600 }}>{value}%</span>
     </div>
-    <div style={{ width: '100%', height: 6, background: 'rgba(255,255,255,0.05)', borderRadius: 4, overflow: 'hidden' }}>
+    <div style={{ width: '100%', height: 6, background: 'rgba(var(--bv-ink-rgb), 0.05)', borderRadius: 4, overflow: 'hidden' }}>
       <div style={{ 
         height: '100%', 
         width: `${value}%`, 
@@ -99,14 +99,14 @@ export default function AIConversationPage() {
           100% { transform: scale(1.5); opacity: 0; }
         }
         @keyframes mic-recording {
-          0% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(255, 255, 255, 0.2); transform: scale(1); }
-          20% { box-shadow: 0 0 80px color-mix(in srgb, var(--bv-brand) 80%, transparent), inset 0 0 30px rgba(255, 255, 255, 0.4); transform: scale(1.08); }
-          100% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(255, 255, 255, 0.2); transform: scale(1); }
+          0% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
+          20% { box-shadow: 0 0 80px color-mix(in srgb, var(--bv-brand) 80%, transparent), inset 0 0 30px rgba(var(--bv-ink-rgb), 0.4); transform: scale(1.08); }
+          100% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
         }
         @keyframes ai-speaking {
-          0% { box-shadow: 0 0 30px color-mix(in srgb, var(--bv-success) 40%, transparent), inset 0 0 20px rgba(255, 255, 255, 0.2); transform: scale(1); }
-          50% { box-shadow: 0 0 60px color-mix(in srgb, var(--bv-success) 70%, transparent), inset 0 0 30px rgba(255, 255, 255, 0.4); transform: scale(1.05); }
-          100% { box-shadow: 0 0 30px color-mix(in srgb, var(--bv-success) 40%, transparent), inset 0 0 20px rgba(255, 255, 255, 0.2); transform: scale(1); }
+          0% { box-shadow: 0 0 30px color-mix(in srgb, var(--bv-success) 40%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
+          50% { box-shadow: 0 0 60px color-mix(in srgb, var(--bv-success) 70%, transparent), inset 0 0 30px rgba(var(--bv-ink-rgb), 0.4); transform: scale(1.05); }
+          100% { box-shadow: 0 0 30px color-mix(in srgb, var(--bv-success) 40%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
         }
         @keyframes shimmer {
           0% { opacity: 0.4; }
@@ -213,7 +213,7 @@ export default function AIConversationPage() {
               📞
             </div>
             
-            <h2 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: 12, color: '#fff' }}>Call Ended</h2>
+            <h2 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: 12, color: 'var(--bv-t1)' }}>Call Ended</h2>
             <p style={{ color: C.textSecondary, fontSize: '1.1rem', marginBottom: 40 }}>
               Duration: 04:12 • Great conversation!
             </p>

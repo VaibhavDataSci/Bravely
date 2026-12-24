@@ -19,7 +19,7 @@
 .dot { fill: var(--bv-brand); }
 .tick { fill: var(--bv-t3); font-size: 10px; }
 
-.xp { height: 8px; border-radius: 4px; background: var(--bv-s3, rgba(255,255,255,0.08)); overflow: hidden; margin: 10px 0 6px; }
+.xp { height: 8px; border-radius: 4px; background: var(--bv-s3, rgba(var(--bv-ink-rgb), 0.08)); overflow: hidden; margin: 10px 0 6px; }
 .xpFill { height: 100%; background: var(--bv-brand); border-radius: 4px; }
 
 .rows { display: flex; flex-direction: column; }

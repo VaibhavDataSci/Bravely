@@ -139,7 +139,7 @@ export default function CodingPage() {
                 <div style={{ fontSize: 12, color: C.textMuted }}>Launching immersive coding mode...</div>
               </div>
             </div>
-            <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+            <div style={{ height: 8, borderRadius: 999, background: 'rgba(var(--bv-ink-rgb), 0.08)', overflow: 'hidden' }}>
               <div
                 style={{
                   width: phase === 'preparing' ? '35%' : phase === 'generating' ? '70%' : '92%',

@@ -47,7 +47,7 @@ const GroupPage = () => {
                 <div style={{ fontSize: 24, fontWeight: 800, color: C.primary, fontFamily: 'JetBrains Mono', lineHeight: 1 }}>{p.score}</div>
                 <div style={{ fontSize: 11, color: C.textMuted }}>contribution<br/>score</div>
               </div>
-              <div style={{ height: 4, background: 'rgba(255,255,255,0.05)', borderRadius: 2 }}>
+              <div style={{ height: 4, background: 'rgba(var(--bv-ink-rgb), 0.05)', borderRadius: 2 }}>
                 <div style={{ height: '100%', width: `${p.score}%`, background: `linear-gradient(90deg, ${C.primary}, ${C.secondary})`, borderRadius: 2 }} />
               </div>
             </div>

@@ -82,9 +82,9 @@ export default function DaySummaryPage() {
           100% { transform: scale(1.5); opacity: 0; }
         }
         @keyframes recording-pulse {
-          0% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(255, 255, 255, 0.2); transform: scale(1); }
-          20% { box-shadow: 0 0 80px color-mix(in srgb, var(--bv-brand) 80%, transparent), inset 0 0 30px rgba(255, 255, 255, 0.4); transform: scale(1.08); }
-          100% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(255, 255, 255, 0.2); transform: scale(1); }
+          0% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
+          20% { box-shadow: 0 0 80px color-mix(in srgb, var(--bv-brand) 80%, transparent), inset 0 0 30px rgba(var(--bv-ink-rgb), 0.4); transform: scale(1.08); }
+          100% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
         }
         @keyframes shimmer {
           0% { opacity: 0.4; }
@@ -200,7 +200,7 @@ export default function DaySummaryPage() {
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: (isIdle || isRecording) ? 'pointer' : 'default',
                 fontSize: '3rem',
-                color: isIdle ? 'rgba(255,255,255,0.7)' : '#fff',
+                color: isIdle ? 'rgba(var(--bv-ink-rgb), 0.7)' : '#fff',
                 transition: 'all 0.4s ease',
                 zIndex: 10
               }} onClick={(isIdle || isRecording) ? handleMicClick : undefined}>

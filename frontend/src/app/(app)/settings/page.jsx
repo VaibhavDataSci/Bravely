@@ -1,5 +1,6 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { getThemePref, setThemePref } from '@/lib/theme';
 import { useRouter, usePathname } from 'next/navigation';
 import { C, alpha } from '@/constants/theme';
 import { NeonButton, GlassCard, NeonInput } from '@/components/shared';
@@ -80,7 +81,7 @@ export default function SettingsPage() {
                 borderLeft: activeTab === tab.id ? `3px solid ${C.primary}` : `3px solid transparent`,
               }}
               onMouseEnter={e => {
-                if (activeTab !== tab.id) e.currentTarget.style.background = 'rgba(255,255,255,0.02)';
+                if (activeTab !== tab.id) e.currentTarget.style.background = 'rgba(var(--bv-ink-rgb), 0.02)';
               }}
               onMouseLeave={e => {
                 if (activeTab !== tab.id) e.currentTarget.style.background = 'transparent';
@@ -224,23 +225,49 @@ const SecurityTab = () => {
   );
 };
 
+const THEME_OPTIONS = [
+  { id: 'system', label: 'System', icon: '◐', hint: 'Match your device' },
+  { id: 'dark', label: 'Dark', icon: '☾', hint: 'Easier in dim rooms' },
+  { id: 'light', label: 'Light', icon: '☼', hint: 'Easier in bright rooms' },
+];
+
 const PreferencesTab = () => {
+  // Read after mount: localStorage does not exist during server rendering.
+  const [theme, setTheme] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(() => setTheme(getThemePref()), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const choose = (id) => setTheme(setThemePref(id));
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      
+
       {/* Theme Settings */}
       <GlassCard style={{ padding: 32 }}>
-        <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16 }}>Theme Appearance</h3>
-        <div style={{ display: 'flex', gap: 16 }}>
-          <div style={{ flex: 1, padding: 20, borderRadius: 12, border: `2px solid ${C.primary}`, background: 'var(--bv-s0)', cursor: 'pointer', textAlign: 'center' }}>
-            <div style={{ width: 40, height: 40, borderRadius: '50%', background: C.primary, margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#000' }}>☾</div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: C.primary }}>Dark Mode</div>
-          </div>
-          <div style={{ flex: 1, padding: 20, borderRadius: 12, border: `1px solid ${C.borderMid}`, background: 'var(--bv-t1)', cursor: 'pointer', textAlign: 'center', opacity: 0.5 }}>
-            <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#e2e8f0', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>☼</div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--bv-t3)' }}>Light Mode</div>
-            <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>(Coming soon)</div>
-          </div>
+        <h3 id="theme-heading" style={{ fontSize: 15, fontWeight: 700, marginBottom: 16 }}>Theme</h3>
+        <div role="radiogroup" aria-labelledby="theme-heading" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
+          {THEME_OPTIONS.map((o) => {
+            const selected = theme === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => choose(o.id)}
+                style={{
+                  padding: 18, borderRadius: 12, cursor: 'pointer', textAlign: 'center', font: 'inherit',
+                  border: selected ? `2px solid ${C.primary}` : `1px solid ${C.borderMid}`,
+                  background: selected ? 'var(--bv-s3)' : 'var(--bv-s1)', color: C.textPrimary,
+                }}
+              >
+                <div aria-hidden="true" style={{ fontSize: 22, marginBottom: 8 }}>{o.icon}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: selected ? C.primary : C.textPrimary }}>{o.label}</div>
+                <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4 }}>{o.hint}</div>
+              </button>
+            );
+          })}
         </div>
       </GlassCard>
 

@@ -149,9 +149,9 @@ export default function TopicPracticePage() {
           100% { transform: scale(1.5); opacity: 0; }
         }
         @keyframes recording-pulse {
-          0% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(255, 255, 255, 0.2); transform: scale(1); }
-          20% { box-shadow: 0 0 80px color-mix(in srgb, var(--bv-brand) 80%, transparent), inset 0 0 30px rgba(255, 255, 255, 0.4); transform: scale(1.08); }
-          100% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(255, 255, 255, 0.2); transform: scale(1); }
+          0% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
+          20% { box-shadow: 0 0 80px color-mix(in srgb, var(--bv-brand) 80%, transparent), inset 0 0 30px rgba(var(--bv-ink-rgb), 0.4); transform: scale(1.08); }
+          100% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
         }
         @keyframes shimmer {
           0% { opacity: 0.4; }
@@ -224,7 +224,7 @@ export default function TopicPracticePage() {
               <div style={{ fontSize: '0.85rem', color: C.textSecondary }}>⭐ Daily Challenge</div>
             </div>
             
-            <h2 style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1.3, color: '#fff', maxWidth: '90%' }}>
+            <h2 style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1.3, color: 'var(--bv-t1)', maxWidth: '90%' }}>
               &quot;Describe a time you had to pivot your strategy quickly.&quot;
             </h2>
           </GlassCard>

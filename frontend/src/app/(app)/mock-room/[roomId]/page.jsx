@@ -48,7 +48,7 @@ const MockPage = () => {
               <div key={l} style={{ background: C.bgCard, borderRadius: 8, padding: '10px 12px', border: `1px solid ${C.borderMid}` }}>
                 <div style={{ fontSize: 10, color: C.textMuted, marginBottom: 4 }}>{l}</div>
                 <div style={{ fontSize: 22, fontWeight: 700, color: c, fontFamily: 'JetBrains Mono' }}>{v}</div>
-                <div style={{ height: 2, background: 'rgba(255,255,255,0.05)', borderRadius: 1, marginTop: 6 }}>
+                <div style={{ height: 2, background: 'rgba(var(--bv-ink-rgb), 0.05)', borderRadius: 1, marginTop: 6 }}>
                   <div style={{ height: '100%', width: `${v}%`, background: c, borderRadius: 1 }} />
                 </div>
               </div>

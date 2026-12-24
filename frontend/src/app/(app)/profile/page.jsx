@@ -147,7 +147,7 @@ const ProfilePage = () => {
         {profileResume ? (
           /* ── UPLOADED STATE ── */
           <div style={{
-            background: 'rgba(255,255,255,0.02)', border: `1px solid ${C.borderMid}`,
+            background: 'rgba(var(--bv-ink-rgb), 0.02)', border: `1px solid ${C.borderMid}`,
             borderRadius: 14, padding: '20px 24px',
           }}>
             {/* File info row */}
@@ -191,14 +191,14 @@ const ProfilePage = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {profileResume.projects.map((p, i) => (
                     <div key={i} style={{
-                      padding: '10px 14px', background: 'rgba(255,255,255,0.02)',
+                      padding: '10px 14px', background: 'rgba(var(--bv-ink-rgb), 0.02)',
                       borderRadius: 8, border: `1px solid ${C.border}`,
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     }}>
                       <span style={{ fontSize: 13, fontWeight: 500, color: C.textPrimary }}>{p.name}</span>
                       <div style={{ display: 'flex', gap: 6 }}>
                         {p.tech.map(t => (
-                          <span key={t} style={{ fontSize: 11, color: C.textMuted, background: 'rgba(255,255,255,0.04)', padding: '2px 8px', borderRadius: 4 }}>{t}</span>
+                          <span key={t} style={{ fontSize: 11, color: C.textMuted, background: 'rgba(var(--bv-ink-rgb), 0.04)', padding: '2px 8px', borderRadius: 4 }}>{t}</span>
                         ))}
                       </div>
                     </div>
@@ -217,7 +217,7 @@ const ProfilePage = () => {
             style={{
               border: `2px dashed ${isDragging ? C.primary : C.borderMid}`,
               borderRadius: 14, padding: '48px 24px', textAlign: 'center',
-              background: isDragging ? 'color-mix(in srgb, var(--bv-brand) 6%, transparent)' : 'rgba(255,255,255,0.01)',
+              background: isDragging ? 'color-mix(in srgb, var(--bv-brand) 6%, transparent)' : 'rgba(var(--bv-ink-rgb), 0.01)',
               cursor: isParsing ? 'default' : 'pointer',
               transition: 'all 0.3s ease',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12,

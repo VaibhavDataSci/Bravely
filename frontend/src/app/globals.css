@@ -59,6 +59,37 @@
   --bv-peer: #C98BB9;
   --bv-coding: #6F9BE8;
   --bv-growth: #7FBF9A;
+
+  /* Ink for translucent overlays: rgba(var(--bv-ink-rgb), 0.06). White on dark, navy on light. */
+  --bv-ink-rgb: 255, 255, 255;
+  color-scheme: dark;
+}
+
+/* Light theme. Used when the user picks Light, or picks System and the OS is light.
+   Text and accents are darkened so each meets 4.5:1 on both #FFFFFF and #F4F1EA. */
+:root[data-theme="light"] {
+  --bv-s0: #F4F1EA; --bv-s1: #FBFAF6; --bv-s2: #FFFFFF; --bv-s3: #ECE8DF; --bv-s4: #E2DDD2;
+  --bv-border-subtle: rgba(13, 22, 37, 0.07); --bv-border: rgba(13, 22, 37, 0.12); --bv-border-strong: rgba(13, 22, 37, 0.20);
+  --bv-glass: rgba(13, 22, 37, 0.03); --bv-glass-hover: rgba(13, 22, 37, 0.06);
+  --bv-t1: #0D1625; --bv-t2: #3A4A5C; --bv-t3: #5B6878; --bv-t4: #8A95A2;
+  --bv-brand: #1B7381; --bv-brand-hover: #155E69; --bv-brand-solid: #1E5C6B;
+  --bv-success: #26744B; --bv-warning: #93600F; --bv-error: #B93C2B; --bv-info: #2A69B0;
+  --bv-interview: #1B7381; --bv-daily: #7A663A; --bv-peer: #8E4B7C; --bv-coding: #3762B0; --bv-growth: #367A53;
+  --bv-ink-rgb: 13, 22, 37;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    --bv-s0: #F4F1EA; --bv-s1: #FBFAF6; --bv-s2: #FFFFFF; --bv-s3: #ECE8DF; --bv-s4: #E2DDD2;
+    --bv-border-subtle: rgba(13, 22, 37, 0.07); --bv-border: rgba(13, 22, 37, 0.12); --bv-border-strong: rgba(13, 22, 37, 0.20);
+    --bv-glass: rgba(13, 22, 37, 0.03); --bv-glass-hover: rgba(13, 22, 37, 0.06);
+    --bv-t1: #0D1625; --bv-t2: #3A4A5C; --bv-t3: #5B6878; --bv-t4: #8A95A2;
+    --bv-brand: #1B7381; --bv-brand-hover: #155E69; --bv-brand-solid: #1E5C6B;
+    --bv-success: #26744B; --bv-warning: #93600F; --bv-error: #B93C2B; --bv-info: #2A69B0;
+    --bv-interview: #1B7381; --bv-daily: #7A663A; --bv-peer: #8E4B7C; --bv-coding: #3762B0; --bv-growth: #367A53;
+    --bv-ink-rgb: 13, 22, 37;
+    color-scheme: light;
+  }
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -178,7 +209,7 @@ button, input, select, textarea { font-family: inherit; }
 
 @utility glass-border {
   border: 1px solid transparent;
-  border-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)) 1;
+  border-image: linear-gradient(to bottom, rgba(var(--bv-ink-rgb), 0.1), rgba(var(--bv-ink-rgb), 0.02)) 1;
 }
 
 /* Animations */
