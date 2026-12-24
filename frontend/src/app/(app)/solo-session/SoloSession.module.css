@@ -62,3 +62,10 @@
 .mic:disabled { opacity: .45; cursor: not-allowed; }
 .mic[data-recording="true"] { background: var(--bv-error); color: #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--bv-error) 18%, transparent); }
 .error { width: min(760px, 100%); text-align: left; }
+
+/* Pre-start card: what to expect and a single Start button. */
+.intro { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.prep { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; font-size: 14px; color: var(--bv-t2); margin: 4px 0 8px; }
+.prep li { display: inline-flex; align-items: center; gap: 6px; }
+.prep svg { color: var(--bv-brand); }
+.dock[hidden] { display: none; }

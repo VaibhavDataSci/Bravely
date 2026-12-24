@@ -232,7 +232,7 @@ button, input, select, textarea { font-family: inherit; }
 .bv-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 
 /* ── Page layout and content primitives ───────────────────────────────── */
-.bv-page { width: 100%; max-width: 1160px; margin: 0 auto; padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 32px) 48px; display: flex; flex-direction: column; gap: 24px; }
+.bv-page { animation: bv-page-in 260ms var(--bv-ease) both; width: 100%; max-width: 1160px; margin: 0 auto; padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 32px) 48px; display: flex; flex-direction: column; gap: 24px; }
 .bv-page--narrow { max-width: 760px; }
 .bv-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .bv-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--bv-brand); }
@@ -398,3 +398,6 @@ button, input, select, textarea { font-family: inherit; }
 .token-num { color: #fbbf24; }
 .token-cm { color: #475569; font-style: italic; }
 .token-type { color: #f9a8d4; }
+
+/* Pages settle in gently on navigation. Reduced motion disables it through the global rule. */
+@keyframes bv-page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

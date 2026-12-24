@@ -54,3 +54,11 @@
 
 .star { display: flex; flex-wrap: wrap; gap: 8px; }
 .notice { font-size: 12px; line-height: 1.6; color: var(--bv-t3); }
+
+/* One-time reward after saving a session. Restrained: a short rise-in, no confetti. */
+.reward { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 16px; border-radius: var(--bv-r-lg); border: 1px solid color-mix(in srgb, var(--bv-warning) 35%, transparent); background: color-mix(in srgb, var(--bv-warning) 9%, var(--bv-s1)); font-size: 14px; color: var(--bv-t2); animation: bv-reward-in 480ms var(--bv-ease) both; }
+.reward strong { color: var(--bv-t1); font-weight: 600; }
+.reward > span:nth-child(2) { flex: 1; }
+.rewardXp { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--bv-warning) 18%, transparent); color: var(--bv-warning); font-weight: 700; font-variant-numeric: tabular-nums; animation: bv-xp-pop 600ms 200ms var(--bv-ease) both; }
+@keyframes bv-reward-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes bv-xp-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }

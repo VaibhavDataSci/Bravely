@@ -1,10 +1,11 @@
 "use client";
 import Link from 'next/link';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, Calendar, Check, Clock, FileText, Lightbulb, Minus, RotateCcw, ThumbsUp } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, Calendar, Check, Clock, FileText, Lightbulb, Minus, RotateCcw, Sparkles, ThumbsUp, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { MODE_LABELS, PART_LABELS, SCORE_NOTICE } from '@/lib/scoreNotice';
 import { PART_PRAISE, PART_TIPS, markFillers } from '@/lib/coaching';
+import { takeProgress } from '@/lib/celebrate';
 import styles from './Report.module.css';
 
 const CONFIDENCE_TEXT = {
@@ -58,6 +59,11 @@ function PaceGauge({ wpm }) {
 export default function ReportPage() {
   const [state, setState] = useState({ status: 'loading', report: null, previous: null, error: null });
   const [attempt, setAttempt] = useState(0);
+  const [reward, setReward] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(() => setReward(takeProgress()), 0);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -147,6 +153,18 @@ export default function ReportPage() {
           <Link href="/solo-select" className="bv-btn bv-btn--primary"><RotateCcw size={16} aria-hidden="true" /> Practise again</Link>
         </div>
       </div>
+
+      {reward && (
+        <div className={styles.reward} role="status">
+          <span className={styles.rewardXp}><Sparkles size={16} aria-hidden="true" /> +{reward.xpEarned} XP</span>
+          <span>
+            {reward.levelUp ? <strong>Level {reward.levelUp} reached. </strong> : null}
+            {reward.streakMilestone ? <strong>{reward.streakMilestone}-day streak. </strong> : null}
+            {!reward.levelUp && !reward.streakMilestone ? (reward.streak > 1 ? `Session saved. Your streak is ${reward.streak} days.` : 'Session saved to your progress.') : 'Keep it up.'}
+          </span>
+          <button type="button" className="bv-icon-btn" onClick={() => setReward(null)} aria-label="Dismiss"><X size={16} aria-hidden="true" /></button>
+        </div>
+      )}
 
       <section className={styles.hero} aria-label="Overall score">
         <div className={styles.scoreCol}>

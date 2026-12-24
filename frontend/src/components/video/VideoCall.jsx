@@ -2,9 +2,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import io from 'socket.io-client';
 import { getToken } from '../../lib/api';
-import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
-import { C, alpha } from '../../constants/theme';
-import { NeonButton } from '../shared';
+import { Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react';
 
 const SOCKET_SERVER_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
@@ -15,7 +13,7 @@ const ICE_SERVERS = {
   ],
 };
 
-const VideoCard = ({ stream, isLocal, label, isActive }) => {
+const VideoCard = ({ stream, isLocal, label, initial }) => {
   const videoRef = useRef();
 
   useEffect(() => {
@@ -25,43 +23,23 @@ const VideoCard = ({ stream, isLocal, label, isActive }) => {
   }, [stream]);
 
   return (
-    <div style={{
-      position: 'relative', width: '100%', height: '100%', 
-      background: '#0a0d14', borderRadius: 16, overflow: 'hidden',
-      border: `1px solid ${isActive ? C.cyan : C.borderMid}`,
-      boxShadow: isActive ? `0 0 24px ${alpha(C.cyan, '20')}` : 'none',
-      display: 'flex', alignItems: 'center', justifyContent: 'center'
-    }}>
-      <div style={{
-        position: 'absolute', top: 16, left: 16, background: 'rgba(0,0,0,0.6)', 
-        padding: '4px 12px', borderRadius: 6, fontSize: 12, color: '#fff', 
-        border: `1px solid rgba(var(--bv-ink-rgb), 0.1)`, zIndex: 2
-      }}>
-        {label}
-      </div>
+    <div className="bv-vc-tile">
+      <span className="bv-vc-label">{label}</span>
       {stream ? (
-        <video 
-          ref={videoRef} 
-          autoPlay 
-          playsInline 
-          muted={isLocal}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', transform: isLocal ? 'scaleX(-1)' : 'none' }} 
-        />
+        <video ref={videoRef} autoPlay playsInline muted={isLocal} style={{ transform: isLocal ? 'scaleX(-1)' : 'none' }} />
       ) : (
-        <div style={{ width: 80, height: 80, borderRadius: '50%', background: `linear-gradient(135deg, ${C.cyan}, ${C.violetMid})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, fontWeight: 800, color: '#fff' }}>
-          {isLocal ? 'Me' : '?'}
-        </div>
+        <span className="bv-vc-avatar" aria-hidden="true">{initial}</span>
       )}
-      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 40%)', pointerEvents: 'none' }} />
     </div>
   );
 };
 
-export const VideoCall = ({ roomId, userId, mode = 'mock', onEndCall }) => {
+export const VideoCall = ({ roomId, userId, displayName, mode = 'mock', onEndCall }) => {
   const [localStream, setLocalStream] = useState(null);
   const [remoteStreams, setRemoteStreams] = useState({});
   const [micMuted, setMicMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [mediaError, setMediaError] = useState('');
   const [timer, setTimer] = useState('00:00');
 
   const socketRef = useRef();
@@ -224,8 +202,9 @@ export const VideoCall = ({ roomId, userId, mode = 'mock', onEndCall }) => {
         });
       });
     }).catch(err => {
-      console.error("No media permission:", err);
-      // Error handling can use alert or custom UI
+      setMediaError(err?.name === 'NotAllowedError'
+        ? 'Camera and microphone are blocked. Allow them in your browser settings, then reload this page.'
+        : 'We could not start your camera or microphone. Check that no other app is using them, then reload.');
     });
 
     return () => {
@@ -257,74 +236,63 @@ export const VideoCall = ({ roomId, userId, mode = 'mock', onEndCall }) => {
   };
   
   const remoteEntries = Object.entries(remoteStreams);
+  const myInitial = (displayName || userId || '?').charAt(0).toUpperCase();
   const totalUsers = remoteEntries.length + 1;
 
-  // Grid layout logic
   const isMock = mode === 'mock';
-  const gridStyle = isMock ? {
-    display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, padding: '0 32px', flex: 1, minHeight: 0
-  } : {
-    display: 'grid', gridTemplateColumns: `repeat(${Math.ceil(Math.sqrt(totalUsers))}, 1fr)`, gap: 16, padding: 24, flex: 1, minHeight: 0
-  };
-
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
-        {/* Header / Top Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '24px 32px' }}>
-          
-          {/* Room Info */}
-          <div style={{ display: 'flex', background: 'rgba(var(--bv-ink-rgb), 0.03)', borderRadius: 12, padding: '8px 16px', border: `1px solid ${C.border}` }}>
-             <span style={{ color: C.text, fontFamily: 'inherit', fontWeight: 600 }}>Room: {roomId}</span>
-             <span style={{ color: C.textMuted, marginLeft: 16, borderLeft: `1px solid ${C.border}`, paddingLeft: 16 }}>Participants: {totalUsers}</span>
+    <div className="bv-vc">
+      <div className="bv-vc-top">
+        <span className="bv-badge">{isMock ? 'Peer interview' : 'Group discussion'}</span>
+        <span className="bv-caption bv-num">{totalUsers} {totalUsers === 1 ? 'person' : 'people'} in room</span>
+        <span className="bv-vc-timer bv-num" aria-label={`Call time ${timer}`}><i aria-hidden="true" />{timer}</span>
+      </div>
+
+      {mediaError && <p className="bv-alert bv-alert--error" role="alert" style={{ margin: '0 24px' }}>{mediaError}</p>}
+
+      <div className="bv-vc-grid" style={{ gridTemplateColumns: isMock ? 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))' : `repeat(${Math.min(3, Math.ceil(Math.sqrt(totalUsers)))}, minmax(0, 1fr))` }}>
+        <VideoCard stream={camOff ? null : localStream} isLocal label={isMock ? 'You' : 'You'} initial={myInitial} />
+        {remoteEntries.map(([id, stream], idx) => (
+          <VideoCard key={id} stream={stream} isLocal={false} label={isMock ? 'Partner' : `Participant ${idx + 1}`} initial={String(idx + 1)} />
+        ))}
+        {remoteEntries.length === 0 && (
+          <div className="bv-vc-tile bv-vc-waiting">
+            <span className="bv-vc-label">Waiting</span>
+            <p>Waiting for {isMock ? 'your partner' : 'others'} to join.<br />Share the room link to invite them.</p>
           </div>
+        )}
+      </div>
 
-          {/* Timer Display */}
-          <div style={{ padding: '8px 16px', background: 'rgba(var(--bv-ink-rgb), 0.02)', border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, fontFamily: 'JetBrains Mono', fontSize: 18, fontWeight: 700 }}>
-            <span style={{ color: C.red, marginRight: 8, animation: 'pulse-ring 2s infinite' }}>●</span>
-            {timer}
-          </div>
-        </div>
+      <div className="bv-vc-dock">
+        <button type="button" className="bv-vc-btn" data-off={micMuted} onClick={toggleMic} aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={micMuted} disabled={!localStream}>
+          {micMuted ? <MicOff size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
+        </button>
+        <button type="button" className="bv-vc-btn" data-off={camOff} onClick={toggleCam} aria-label={camOff ? 'Turn camera on' : 'Turn camera off'} aria-pressed={camOff} disabled={!localStream}>
+          {camOff ? <VideoOff size={20} aria-hidden="true" /> : <Video size={20} aria-hidden="true" />}
+        </button>
+        <button type="button" className="bv-btn bv-btn--danger bv-vc-end" onClick={onEndCall}><PhoneOff size={18} aria-hidden="true" /> Leave</button>
+      </div>
 
-        {/* Video Grid */}
-        <div style={gridStyle}>
-            <VideoCard stream={localStream} isLocal={true} label={isMock ? "Interviewer (You)" : "You"} isActive={!micMuted} />
-            {remoteEntries.map(([id, stream], idx) => (
-                <VideoCard key={id} stream={stream} isLocal={false} label={isMock ? "Candidate" : `Peer ${idx + 1}`} isActive={false} />
-            ))}
-            {isMock && remoteEntries.length === 0 && (
-                <VideoCard stream={null} isLocal={false} label="Waiting for Candidate..." isActive={false} />
-            )}
-        </div>
-
-        {/* Bottom Controls Bar */}
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, padding: '24px 32px', background: 'linear-gradient(to top, rgba(3,7,18,1) 30%, transparent)' }}>
-          <button 
-            onClick={toggleMic}
-            aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
-            aria-pressed={micMuted}
-            style={{ width: 56, height: 56, borderRadius: '50%', background: micMuted ? 'color-mix(in srgb, var(--bv-error) 10%, transparent)' : 'rgba(var(--bv-ink-rgb), 0.05)', border: `1px solid ${micMuted ? C.red : C.borderMid}`, color: micMuted ? C.red : C.text, fontSize: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
-          >
-            {micMuted ? <MicOff size={22} aria-hidden="true" /> : <Mic size={22} aria-hidden="true" />}
-          </button>
-          
-          <button 
-            onClick={toggleCam}
-            aria-label={camOff ? 'Turn camera on' : 'Turn camera off'}
-            aria-pressed={camOff}
-            style={{ width: 56, height: 56, borderRadius: '50%', background: camOff ? 'color-mix(in srgb, var(--bv-error) 10%, transparent)' : 'rgba(var(--bv-ink-rgb), 0.05)', border: `1px solid ${camOff ? C.red : C.borderMid}`, color: camOff ? C.red : C.text, fontSize: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
-          >
-            {camOff ? <VideoOff size={22} aria-hidden="true" /> : <Video size={22} aria-hidden="true" />}
-          </button>
-
-          <NeonButton 
-            variant="primary" 
-            onClick={onEndCall}
-            style={{ background: C.red, color: '#fff', borderColor: C.red, padding: '0 32px', height: 56, borderRadius: 28, fontSize: 16, fontWeight: 700, boxShadow: `0 0 20px color-mix(in srgb, var(--bv-error) 30%, transparent)` }}
-          >
-            End Call
-          </NeonButton>
-        </div>
+      <style>{`
+        .bv-vc { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+        .bv-vc-top { display: flex; align-items: center; gap: 12px; padding: 16px 24px; }
+        .bv-vc-timer { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--bv-border); font-size: 13px; color: var(--bv-t2); }
+        .bv-vc-timer i { width: 7px; height: 7px; border-radius: 50%; background: var(--bv-error); }
+        .bv-vc-grid { flex: 1; min-height: 0; display: grid; gap: 16px; padding: 8px 24px 16px; align-content: stretch; }
+        .bv-vc-tile { position: relative; min-height: 200px; border-radius: var(--bv-r-xl); overflow: hidden; background: var(--bv-s1); border: 1px solid var(--bv-border-subtle); display: grid; place-items: center; }
+        .bv-vc-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .bv-vc-label { position: absolute; left: 12px; bottom: 12px; z-index: 1; height: 26px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; background: rgba(13, 22, 37, 0.7); color: #fff; font-size: 12px; font-weight: 500; }
+        .bv-vc-avatar { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: var(--bv-brand-solid); color: #fff; font-size: 34px; font-weight: 600; }
+        .bv-vc-waiting { border-style: dashed; background: transparent; text-align: center; }
+        .bv-vc-waiting p { font-size: 14px; line-height: 1.6; color: var(--bv-t3); padding: 0 24px; }
+        .bv-vc-dock { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 14px 24px 20px; }
+        .bv-vc-btn { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--bv-border); background: var(--bv-s2); color: var(--bv-t1); display: grid; place-items: center; cursor: pointer; transition: background-color var(--bv-fast) var(--bv-ease); }
+        .bv-vc-btn:hover:not(:disabled) { background: var(--bv-s3); }
+        .bv-vc-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .bv-vc-btn[data-off="true"] { background: color-mix(in srgb, var(--bv-error) 16%, var(--bv-s2)); color: var(--bv-error); border-color: color-mix(in srgb, var(--bv-error) 40%, transparent); }
+        .bv-vc-end { height: 48px; padding: 0 20px; border-radius: 999px; color: #fff; }
+      `}</style>
     </div>
   );
 };

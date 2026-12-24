@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRecorder, audioForm } from '@/lib/useRecorder';
 import { InterviewerOrb } from '@/components/practice/InterviewerOrb';
+import { rememberProgress } from '@/lib/celebrate';
 import styles from './SoloSession.module.css';
 
 const questionBank = {
@@ -90,13 +91,17 @@ export default function SoloSessionPage() {
   const [speaking, setSpeaking] = useState(false);
   const [camOn, setCamOn] = useState(false);
   const [time, setTime] = useState(0);
+  // The session starts on an explicit click: browsers only allow speech after a user gesture,
+  // and it gives people a moment to get ready.
+  const [begun, setBegun] = useState(false);
   const processRef = useRef(null);
   const recorder = useRecorder({ onAutoStop: (rec) => processRef.current?.(rec) });
 
   useEffect(() => {
+    if (!begun) return undefined;
     const t = setInterval(() => setTime((x) => x + 1), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [begun]);
 
   // The interviewer reads each question aloud with the browser's voice. Optional: the text is always shown.
   const speak = useCallback((text) => {
@@ -111,9 +116,10 @@ export default function SoloSessionPage() {
   }, []);
 
   useEffect(() => {
+    if (!begun) return undefined;
     speak(questions[qIndex]);
     return () => { if (typeof window !== 'undefined') window.speechSynthesis?.cancel(); };
-  }, [qIndex, questions, speak]);
+  }, [begun, qIndex, questions, speak]);
 
   const processRecording = useCallback(async (rec) => {
     if (!rec) { setPhase('idle'); return; }
@@ -160,7 +166,8 @@ export default function SoloSessionPage() {
       try {
         feedback = (await api('/api/ai/evaluate', { method: 'POST', body: { transcript, mode: 'interview', durationSec } })).feedback;
       } catch { /* degraded: save without model feedback */ }
-      const { session } = await api('/api/sessions', { method: 'POST', body: { transcript, mode: 'interview', topic: roleName, durationSec, feedback } });
+      const { session, progress } = await api('/api/sessions', { method: 'POST', body: { transcript, mode: 'interview', topic: roleName, durationSec, feedback } });
+      rememberProgress(progress);
       await refreshUser();
       router.push(`/report?id=${session.id}`);
     } catch (err) {
@@ -225,10 +232,27 @@ export default function SoloSessionPage() {
           </div>
           <span className={styles.state} data-state={orbState} role="status" aria-live="polite">
             <i aria-hidden="true" />
-            {recording ? `${STATE_LABEL.listening} · ${fmt(recorder.seconds)}` : saving ? 'Preparing your report…' : processing ? 'Transcribing your answer…' : STATE_LABEL[orbState]}
+            {!begun ? 'Ready when you are' : recording ? `${STATE_LABEL.listening} · ${fmt(recorder.seconds)}` : saving ? 'Preparing your report…' : processing ? 'Transcribing your answer…' : STATE_LABEL[orbState]}
           </span>
-          <h1 className={styles.question}>{questions[qIndex]}</h1>
-          {phase === 'idle' && !current && <p className={styles.hint}>Take a breath, then press the mic and answer out loud.</p>}
+          {!begun ? (
+            <div className={styles.intro}>
+              <h1 className={styles.question}>{roleName} interview</h1>
+              <p className={styles.hint}>{questions.length} questions · about {questions.length * 2} minutes · the interviewer reads each question aloud</p>
+              <ul className={styles.prep}>
+                <li><Check size={15} aria-hidden="true" /> Find a quiet spot</li>
+                <li><Check size={15} aria-hidden="true" /> Allow your microphone when asked</li>
+                <li><Check size={15} aria-hidden="true" /> Answer out loud for 60 to 90 seconds</li>
+              </ul>
+              <button type="button" className="bv-btn bv-btn--primary bv-btn--lg" onClick={() => setBegun(true)}>
+                Start interview <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <h1 className={styles.question}>{questions[qIndex]}</h1>
+              {phase === 'idle' && !current && <p className={styles.hint}>Take a breath, then press the mic and answer out loud.</p>}
+            </>
+          )}
 
           {current && phase !== 'recording' && phase !== 'processing' && (
             <section className={styles.review} aria-label="Your answer">
@@ -282,7 +306,7 @@ export default function SoloSessionPage() {
         </aside>
       </div>
 
-      <footer className={styles.dock}>
+      <footer className={styles.dock} hidden={!begun}>
         <div className={styles.side}>
           <button type="button" className="bv-btn bv-btn--ghost" onClick={() => speak(questions[qIndex])} disabled={recording || processing}>
             <Volume2 size={16} aria-hidden="true" /> <span className={styles.sideLabel}>Repeat question</span>

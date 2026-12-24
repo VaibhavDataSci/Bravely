@@ -1,8 +1,7 @@
 "use client";
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { C, alpha } from '@/constants/theme';
-import { GlassCard, NeonButton } from '@/components/shared';
+import { ArrowRight, Check, Code2, Loader2 } from 'lucide-react';
 import CodingSession from '../solo-session/CodingSession';
 
 const REQUIRED_CONFIG_KEYS = ['role', 'roleId', 'experienceLevel', 'interviewRound', 'interviewContext'];
@@ -54,7 +53,7 @@ export default function CodingPage() {
       const nextResume = readSessionResume();
 
       if (!isValidConfig(nextConfig)) {
-        setError('Your coding interview setup is incomplete or invalid. Please reconfigure and try again.');
+        setError('');
         setPhase('failed');
         return;
       }
@@ -64,15 +63,15 @@ export default function CodingPage() {
       setResume(nextResume);
 
       setPhase('preparing');
-      await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, 350));
       if (cancelled) return;
 
       setPhase('generating');
-      await new Promise((r) => setTimeout(r, 600));
+      await new Promise((r) => setTimeout(r, 350));
       if (cancelled) return;
 
       setPhase('initializing');
-      await new Promise((r) => setTimeout(r, 650));
+      await new Promise((r) => setTimeout(r, 350));
       if (cancelled) return;
 
       setPhase('ready');
@@ -90,78 +89,61 @@ export default function CodingPage() {
     };
   }, [runId]);
 
-  const loadingLabel = useMemo(() => {
-    if (phase === 'preparing') return 'Preparing Coding Environment...';
-    if (phase === 'generating') return 'Generating Problem...';
-    if (phase === 'initializing') return 'Initializing AI Interviewer...';
-    return 'Starting Coding Interview...';
-  }, [phase]);
+  const steps = [
+    { id: "preparing", label: "Preparing the editor" },
+    { id: "generating", label: "Picking your problem" },
+    { id: "initializing", label: "Starting the interviewer" },
+  ];
+  const at = steps.findIndex((s) => s.id === phase);
 
-  if (phase === 'ready' && config) {
+  if (phase === "ready" && config) {
     return <CodingSession config={config} resume={resume} />;
   }
 
   return (
-    <div
-      style={{
-        width: '100vw',
-        height: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--bv-brand) 20%, transparent), rgba(10,13,20,1) 45%)',
-        padding: 20,
-      }}
-    >
-      <GlassCard
-        style={{
-          width: 'min(560px, 100%)',
-          padding: 28,
-          border: `1px solid ${phase === 'failed' ? C.error : C.borderMid}`,
-          boxShadow: phase === 'failed' ? `0 0 28px ${alpha(C.error, '33')}` : `0 0 28px ${alpha(C.primary, '22')}`,
-        }}
-      >
-        {phase !== 'failed' ? (
+    <div className="bv-coding-boot">
+      <div className="bv-card bv-coding-card">
+        {phase === "failed" ? (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
-              <div
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: '50%',
-                  border: `3px solid ${C.borderMid}`,
-                  borderTopColor: C.primary,
-                  animation: 'spin 1s linear infinite',
-                }}
-              />
-              <div>
-                <div style={{ fontSize: 17, fontWeight: 700, color: C.textPrimary }}>{loadingLabel}</div>
-                <div style={{ fontSize: 12, color: C.textMuted }}>Launching immersive coding mode...</div>
-              </div>
-            </div>
-            <div style={{ height: 8, borderRadius: 999, background: 'rgba(var(--bv-ink-rgb), 0.08)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: phase === 'preparing' ? '35%' : phase === 'generating' ? '70%' : '92%',
-                  height: '100%',
-                  background: `linear-gradient(90deg, ${C.primary}, ${C.secondary})`,
-                  boxShadow: `0 0 16px ${alpha(C.primary, '66')}`,
-                  transition: 'width 0.4s ease',
-                }}
-              />
+            <span className="bv-icon-tile" style={{ "--tile": "var(--bv-coding)", width: 48, height: 48, borderRadius: 12 }}><Code2 size={22} aria-hidden="true" /></span>
+            <h1 className="bv-h2" style={{ fontSize: 20 }}>Set up a coding round first</h1>
+            <p className="bv-sub">{error || "Pick your role, level and the Coding round, and we will open the editor with a problem that fits."}</p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 4 }}>
+              <button type="button" className="bv-btn bv-btn--primary" onClick={() => router.push("/solo-select")}>Set up interview <ArrowRight size={16} aria-hidden="true" /></button>
+              <button type="button" className="bv-btn bv-btn--ghost" onClick={() => router.push("/dashboard")}>Back to dashboard</button>
             </div>
           </>
         ) : (
           <>
-            <div style={{ fontSize: 20, fontWeight: 700, color: C.error, marginBottom: 8 }}>Unable to Start Coding Round</div>
-            <div style={{ fontSize: 13, color: C.textSecondary, marginBottom: 18 }}>{error}</div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <NeonButton size="sm" onClick={() => setRunId((id) => id + 1)}>Retry</NeonButton>
-              <NeonButton size="sm" variant="outline" onClick={() => router.push('/solo-select')}>Return to Setup</NeonButton>
-            </div>
+            <span className="bv-icon-tile" style={{ "--tile": "var(--bv-coding)", width: 48, height: 48, borderRadius: 12 }}><Code2 size={22} aria-hidden="true" /></span>
+            <h1 className="bv-h2" style={{ fontSize: 20 }}>Getting your coding round ready</h1>
+            <ol className="bv-coding-steps" aria-live="polite">
+              {steps.map((s, i) => {
+                const done = at > i;
+                const active = at === i || (at < 0 && i === 0);
+                return (
+                  <li key={s.id} data-state={done ? "done" : active ? "active" : "todo"}>
+                    <span aria-hidden="true">{done ? <Check size={13} /> : active ? <Loader2 size={13} className="bv-spin" /> : null}</span>
+                    {s.label}{done ? <span className="sr-only"> done</span> : ""}
+                  </li>
+                );
+              })}
+            </ol>
           </>
         )}
-      </GlassCard>
+      </div>
+      <style>{`
+        .bv-coding-boot { width: 100vw; height: 100dvh; display: grid; place-items: center; padding: 20px; background: radial-gradient(900px 500px at 50% 20%, color-mix(in srgb, var(--bv-coding) 10%, var(--bv-s0)), var(--bv-s0) 70%); }
+        .bv-coding-card { width: min(480px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+        .bv-coding-steps { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+        .bv-coding-steps li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--bv-t3); }
+        .bv-coding-steps li > span:first-child { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--bv-border); }
+        .bv-coding-steps li[data-state="active"] { color: var(--bv-t1); }
+        .bv-coding-steps li[data-state="active"] > span:first-child { border-color: var(--bv-brand); color: var(--bv-brand); }
+        .bv-coding-steps li[data-state="done"] { color: var(--bv-t2); }
+        .bv-coding-steps li[data-state="done"] > span:first-child { background: var(--bv-brand); border-color: var(--bv-brand); color: var(--bv-s0); }
+        .bv-spin { animation: spin 1s linear infinite; }
+      `}</style>
     </div>
   );
 }

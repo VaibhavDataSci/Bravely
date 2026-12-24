@@ -1,311 +1,197 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GlassCard, NeonButton, MicWave, Tag } from '@/components/shared';
-import { C } from '@/constants/theme';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertCircle, ArrowLeft, Check, Mic, PhoneCall, PhoneOff, Square } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRecorder, audioForm } from '@/lib/useRecorder';
+import { InterviewerOrb } from '@/components/practice/InterviewerOrb';
+import { rememberProgress } from '@/lib/celebrate';
+import styles from './Conversation.module.css';
 
-const StatCard = ({ icon, label, value }) => (
-  <GlassCard style={{ 
-    padding: '24px 20px', 
-    display: 'flex', 
-    flexDirection: 'column', 
-    alignItems: 'center', 
-    justifyContent: 'center',
-    gap: '12px',
-    transition: 'all 0.3s ease',
-    cursor: 'default',
-    background: `linear-gradient(to bottom, color-mix(in srgb, var(--bv-brand) 5%, transparent), transparent)`
-  }} hoverEffect>
-    <div style={{ color: C.textSecondary, fontSize: '1.2rem' }}>{icon}</div>
-    <div style={{ fontSize: '0.75rem', fontWeight: 600, color: C.textSecondary, letterSpacing: '0.05em', textTransform: 'uppercase', textAlign: 'center' }}>
-      {label}
-    </div>
-    <div style={{ fontSize: '1.5rem', fontWeight: 700, color: C.textPrimary, textAlign: 'center' }}>
-      {value}
-    </div>
-  </GlassCard>
-);
+// Scripted for now: the coach asks a fixed set of friendly prompts per theme.
+const THEMES = {
+  everyday: { label: 'Everyday chat', prompts: [
+    'Hi! How has your day been so far?',
+    'What is something you are looking forward to this week?',
+    'Tell me about a place you love to spend time. What makes it special?',
+    'If you had a free afternoon tomorrow, how would you spend it?',
+  ] },
+  work: { label: 'Work and study', prompts: [
+    'Hi! What are you working on or studying at the moment?',
+    'What part of it do you enjoy most, and why?',
+    'Tell me about something that was harder than you expected recently.',
+    'What would you like to get better at in the next few months?',
+  ] },
+  opinions: { label: 'Opinions', prompts: [
+    'Hi! Is it better to read the book or watch the film first? Why?',
+    'Should phones be allowed in classrooms? Give me your view.',
+    'What is one change that would make your city a better place to live?',
+    'Is it more important to be good at many things or great at one?',
+  ] },
+};
 
-const ProgressBar = ({ label, value, color }) => (
-  <div style={{ marginBottom: 16 }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-      <span style={{ fontSize: '0.85rem', color: C.textSecondary, fontWeight: 500 }}>{label}</span>
-      <span style={{ fontSize: '0.85rem', color: C.textPrimary, fontWeight: 600 }}>{value}%</span>
-    </div>
-    <div style={{ width: '100%', height: 6, background: 'rgba(var(--bv-ink-rgb), 0.05)', borderRadius: 4, overflow: 'hidden' }}>
-      <div style={{ 
-        height: '100%', 
-        width: `${value}%`, 
-        background: color,
-        borderRadius: 4,
-        boxShadow: `0 0 10px ${color}`,
-        transition: 'width 1s ease-in-out'
-      }} />
-    </div>
-  </div>
-);
+const messageFor = (err) => (err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export default function AIConversationPage() {
+export default function AiConversationPage() {
   const router = useRouter();
-  const [convState, setConvState] = useState('live'); // 'live', 'ended', 'feedback'
-  const [micMode, setMicMode] = useState('listening'); // 'listening', 'aiSpeaking'
-  
-  // Real-time conversation mock logic
-  useEffect(() => {
-    let timeout1, timeout2;
-    if (convState === 'live') {
-      // Simulate taking turns
-      const loop = () => {
-        timeout1 = setTimeout(() => {
-          setMicMode('aiSpeaking');
-          timeout2 = setTimeout(() => {
-            setMicMode('listening');
-            loop();
-          }, 4000); // AI speaks for 4s
-        }, 8000); // User speaks for 8s
-      };
-      loop();
+  const { refreshUser } = useAuth();
+  const [theme, setTheme] = useState('everyday');
+  const [started, setStarted] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const [log, setLog] = useState([]);
+  const [phase, setPhase] = useState('idle');
+  const [speaking, setSpeaking] = useState(false);
+  const [error, setError] = useState(null);
+  const processRef = useRef(null);
+  const logRef = useRef(null);
+  const recorder = useRecorder({ onAutoStop: (rec) => processRef.current?.(rec) });
+  const prompts = THEMES[theme].prompts;
+  const myTurns = log.filter((m) => m.from === 'me');
+  const finished = started && turn >= prompts.length;
+
+  const say = useCallback((text) => {
+    setLog((l) => [...l, { from: 'ai', text }]);
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.98;
+    u.onstart = () => setSpeaking(true);
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(u);
+  }, []);
+
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' }); }, [log]);
+
+  const start = () => { setStarted(true); setTurn(0); setLog([]); say(prompts[0]); };
+
+  const process = useCallback(async (rec) => {
+    if (!rec) { setPhase('idle'); return; }
+    setPhase('processing');
+    setError(null);
+    try {
+      const r = await api('/api/ai/transcribe', { method: 'POST', body: audioForm(rec.blob) });
+      setLog((l) => [...l, { from: 'me', text: r.transcript, durationSec: rec.durationSec, wpm: r.metrics?.wpm }]);
+      setPhase('idle');
+      const next = turn + 1;
+      setTurn(next);
+      if (next < prompts.length) setTimeout(() => say(prompts[next]), 400);
+      else setTimeout(() => say('Thanks, that was a great chat. Save it to see your report.'), 400);
+    } catch (err) {
+      setError(messageFor(err));
+      setPhase('idle');
     }
-    return () => { clearTimeout(timeout1); clearTimeout(timeout2); };
-  }, [convState]);
+  }, [turn, prompts, say]);
+  useEffect(() => { processRef.current = process; }, [process]);
 
-  const handleStart = () => {
-    setConvState('live');
-    setMicMode('listening');
+  const toggleMic = async () => {
+    setError(null);
+    if (phase === 'recording') return process(await recorder.stop());
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+    if (await recorder.start()) setPhase('recording');
   };
 
-  const handleEnd = () => {
-    setConvState('ended');
+  const save = async () => {
+    setPhase('saving');
+    try {
+      const transcript = myTurns.map((m) => m.text).join(' ');
+      const durationSec = Math.round(myTurns.reduce((s, m) => s + (m.durationSec || 0), 0));
+      const { session, progress } = await api('/api/sessions', { method: 'POST', body: { transcript, mode: 'daily', topic: 'Call with AI', durationSec } });
+      rememberProgress(progress);
+      await refreshUser();
+      router.push(`/report?id=${session.id}`);
+    } catch (err) {
+      setError(`${messageFor(err)} Your conversation is still here.`);
+      setPhase('idle');
+    }
   };
 
-  const handleGetFeedback = () => {
-    setConvState('feedback');
-  };
-
-  const isUserSpeaking = micMode === 'listening';
-  const isAiSpeaking = micMode === 'aiSpeaking';
+  const recording = phase === 'recording';
+  const busy = phase === 'processing' || phase === 'saving';
+  const orbState = recording ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle';
+  const status = recording ? `Listening · ${fmt(recorder.seconds)}` : phase === 'processing' ? 'Catching that…' : phase === 'saving' ? 'Saving…' : speaking ? 'Coach speaking' : finished ? 'Call finished' : started ? 'Your turn' : 'Ready when you are';
 
   return (
-    <div style={{ padding: '32px 32px 60px', maxWidth: 1100, margin: '0 auto', color: C.textPrimary, display: 'flex', flexDirection: 'column', gap: 30 }}>
-      
-      <style>{`
-        @keyframes breathe {
-          0% { box-shadow: 0 0 15px color-mix(in srgb, var(--bv-brand) 15%, transparent), inset 0 0 10px color-mix(in srgb, var(--bv-brand) 10%, transparent); transform: scale(1); }
-          50% { box-shadow: 0 0 35px color-mix(in srgb, var(--bv-brand) 30%, transparent), inset 0 0 20px color-mix(in srgb, var(--bv-brand) 20%, transparent); transform: scale(1.03); }
-          100% { box-shadow: 0 0 15px color-mix(in srgb, var(--bv-brand) 15%, transparent), inset 0 0 10px color-mix(in srgb, var(--bv-brand) 10%, transparent); transform: scale(1); }
-        }
-        @keyframes pulse-ring {
-          0% { transform: scale(0.85); opacity: 0.6; }
-          100% { transform: scale(1.5); opacity: 0; }
-        }
-        @keyframes mic-recording {
-          0% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
-          20% { box-shadow: 0 0 80px color-mix(in srgb, var(--bv-brand) 80%, transparent), inset 0 0 30px rgba(var(--bv-ink-rgb), 0.4); transform: scale(1.08); }
-          100% { box-shadow: 0 0 40px color-mix(in srgb, var(--bv-brand) 50%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
-        }
-        @keyframes ai-speaking {
-          0% { box-shadow: 0 0 30px color-mix(in srgb, var(--bv-success) 40%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
-          50% { box-shadow: 0 0 60px color-mix(in srgb, var(--bv-success) 70%, transparent), inset 0 0 30px rgba(var(--bv-ink-rgb), 0.4); transform: scale(1.05); }
-          100% { box-shadow: 0 0 30px color-mix(in srgb, var(--bv-success) 40%, transparent), inset 0 0 20px rgba(var(--bv-ink-rgb), 0.2); transform: scale(1); }
-        }
-        @keyframes shimmer {
-          0% { opacity: 0.4; }
-          50% { opacity: 1; }
-          100% { opacity: 0.4; }
-        }
-        @keyframes float-up {
-          0% { opacity: 0; transform: translateY(20px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
-        .mic-user { animation: mic-recording 2s ease-in-out infinite; }
-        .mic-ai { animation: ai-speaking 3s ease-in-out infinite; background: linear-gradient(135deg, var(--bv-success), #059669) !important; }
-        .fade-in { animation: float-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      `}</style>
+    <div className="bv-page">
+      <div>
+        <Link href="/daily-practice" className="bv-btn bv-btn--ghost bv-btn--sm" style={{ paddingLeft: 0 }}><ArrowLeft size={14} aria-hidden="true" /> Daily practice</Link>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 8 }}>
+          <h1 className="bv-h1">Call with AI</h1>
+          <span className="bv-badge" data-tone="warning">Preview</span>
+        </div>
+        <p className="bv-sub" style={{ marginTop: 6 }}>A relaxed back-and-forth to build quick, natural replies. In this preview the coach follows a short script.</p>
+      </div>
 
-
-      {convState === 'live' && (
-        <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 30, marginTop: 20 }}>
-          
-          <div style={{ width: '100%', maxWidth: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 10 }}>
-            <div>
-              <h2 style={{ fontSize: '2rem', fontWeight: 700, margin: 0 }}>On a Call</h2>
-              <p style={{ color: C.textSecondary, margin: '8px 0 0 0' }}>Speak naturally. Your AI companion is listening.</p>
-            </div>
-            <NeonButton variant="outline" onClick={handleEnd} style={{ borderColor: C.error || 'var(--bv-error)', color: C.error || 'var(--bv-error)' }}>
-              End Call
-            </NeonButton>
+      <div className={styles.layout}>
+        <section className={styles.call} aria-label="Conversation">
+          <div className={styles.stage}>
+            <InterviewerOrb state={orbState} level={recorder.level} size={170} label="AI coach" />
+            <span className={styles.state} data-state={orbState} role="status" aria-live="polite"><i aria-hidden="true" />{status}</span>
           </div>
 
-          <GlassCard style={{ 
-            width: '100%',
-            maxWidth: 700,
-            padding: '60px 40px', 
-            display: 'flex', 
-            flexDirection: 'column', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            minHeight: 500,
-            background: `radial-gradient(circle at center, color-mix(in srgb, var(--bv-brand) 5%, transparent) 0%, transparent 70%)`
-          }}>
-            <div style={{ height: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: 40 }}>
-              {isUserSpeaking ? (
-                <>
-                  <h3 style={{ fontSize: '1.4rem', fontWeight: 600, color: C.textPrimary, marginBottom: 8, animation: 'shimmer 2s infinite' }}>The AI is listening...</h3>
-                  <p style={{ color: C.textSecondary, fontSize: '0.95rem' }}>Speak without any pressure.</p>
-                </>
-              ) : (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.success || 'var(--bv-success)', fontWeight: 600, marginBottom: 8 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: C.success || 'var(--bv-success)', animation: 'pulse 1s infinite' }} />
-                    AI Responding
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div style={{ position: 'relative', width: 260, height: 260, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <div style={{
-                position: 'absolute', width: '100%', height: '100%', borderRadius: '50%', 
-                border: `1px solid ${isAiSpeaking ? 'color-mix(in srgb, var(--bv-success) 30%, transparent)' : 'color-mix(in srgb, var(--bv-brand) 30%, transparent)'}`,
-                animation: 'pulse-ring 3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite', pointerEvents: 'none'
-              }} />
-              <div style={{
-                position: 'absolute', width: '100%', height: '100%', borderRadius: '50%', 
-                border: `1px solid ${isAiSpeaking ? 'color-mix(in srgb, var(--bv-success) 15%, transparent)' : 'color-mix(in srgb, var(--bv-brand) 15%, transparent)'}`,
-                animation: 'pulse-ring 3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite 1.5s', pointerEvents: 'none'
-              }} />
-
-              <div 
-                className={isAiSpeaking ? 'mic-ai' : 'mic-user'}
-                style={{ 
-                  width: 150, height: 150, borderRadius: '50%', 
-                  background: `linear-gradient(135deg, ${C.primary}, ${C.secondary})`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '3.5rem', color: '#fff', transition: 'all 0.4s ease', zIndex: 10,
-                  boxShadow: `0 0 40px ${isAiSpeaking ? 'color-mix(in srgb, var(--bv-success) 50%, transparent)' : 'color-mix(in srgb, var(--bv-brand) 50%, transparent)'}`
-                }}>
-                {isAiSpeaking ? '📞' : '🎙️'}
+          {!started ? (
+            <div className={styles.intro}>
+              <p className="bv-sub">Pick a theme, then start the call. Answer each question out loud.</p>
+              <div className={styles.themes} role="group" aria-label="Conversation theme">
+                {Object.entries(THEMES).map(([id, t]) => (
+                  <button key={id} type="button" className={styles.theme} aria-pressed={theme === id} onClick={() => setTheme(id)}>{t.label}</button>
+                ))}
               </div>
+              <button type="button" className="bv-btn bv-btn--primary bv-btn--lg" onClick={start}><PhoneCall size={18} aria-hidden="true" /> Start call</button>
             </div>
+          ) : (
+            <>
+              <div className={styles.log} ref={logRef} aria-live="polite" aria-label="Conversation transcript">
+                {log.map((m, i) => (
+                  <div key={i} className={`${styles.msg} ${m.from === 'ai' ? styles.ai : styles.me}`}>
+                    <span className="sr-only">{m.from === 'ai' ? 'Coach: ' : 'You: '}</span>{m.text}
+                    {m.from === 'me' && m.wpm ? <span className={styles.meMeta}>{m.wpm} words per minute</span> : null}
+                  </div>
+                ))}
+              </div>
+              {error && <p className="bv-alert bv-alert--error" role="alert" style={{ margin: '0 20px 12px', display: 'flex', gap: 8 }}><AlertCircle size={16} aria-hidden="true" />{error}</p>}
+              <div className={styles.dock}>
+                {!finished ? (
+                  <>
+                    <button type="button" className="bv-btn bv-btn--ghost" onClick={() => { window.speechSynthesis?.cancel(); setStarted(false); setLog([]); }} disabled={busy}>
+                      <PhoneOff size={16} aria-hidden="true" /> End
+                    </button>
+                    <button type="button" className={styles.mic} data-recording={recording} onClick={toggleMic} disabled={busy}
+                      aria-pressed={recording} aria-label={recording ? 'Stop and send your reply' : 'Reply'}>
+                      {recording ? <Square size={22} fill="currentColor" aria-hidden="true" /> : <Mic size={26} aria-hidden="true" />}
+                    </button>
+                    <span className="bv-caption bv-num" style={{ minWidth: 64 }}>{Math.min(turn + 1, prompts.length)} of {prompts.length}</span>
+                  </>
+                ) : (
+                  <button type="button" className="bv-btn bv-btn--primary" onClick={save} disabled={busy || !myTurns.length}>
+                    {phase === 'saving' ? 'Saving…' : <><Check size={16} aria-hidden="true" /> Save and see report</>}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
 
-            <div style={{ height: 60, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 40, opacity: 1, transition: 'opacity 0.4s ease' }}>
-              <MicWave active={true} color={isAiSpeaking ? 'var(--bv-success)' : undefined} />
-            </div>
-          </GlassCard>
-        </div>
-      )}
-
-      {convState === 'ended' && (
-         <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 40 }}>
-          <GlassCard style={{ 
-            padding: '80px 40px', 
-            position: 'relative', 
-            overflow: 'hidden',
-            width: '100%',
-            maxWidth: 600,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            background: `linear-gradient(135deg, rgba(30, 27, 75, 0.2), rgba(17, 24, 39, 0.4))`
-          }}>
-            <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'color-mix(in srgb, var(--bv-error) 10%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', marginBottom: 20, color: C.error || 'var(--bv-error)' }}>
-              📞
-            </div>
-            
-            <h2 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: 12, color: 'var(--bv-t1)' }}>Call Ended</h2>
-            <p style={{ color: C.textSecondary, fontSize: '1.1rem', marginBottom: 40 }}>
-              Duration: 04:12 • Great conversation!
-            </p>
-            
-            <NeonButton variant="primary" onClick={handleGetFeedback} style={{ padding: '16px 40px', fontSize: '1.2rem', borderRadius: 40 }}>
-              Get AI Feedback
-            </NeonButton>
-          </GlassCard>
-         </div>
-      )}
-
-      {convState === 'feedback' && (
-        <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 30 }}>
-          
-          <div style={{ textAlign: 'center', marginBottom: 10 }}>
-            <h2 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: 8 }}>Call Feedback</h2>
-            <p style={{ color: C.textSecondary, fontSize: '1.1rem' }}>Detailed insights from your phone call practice.</p>
+        <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="bv-card">
+            <h2 className="bv-h2" style={{ marginBottom: 8 }}>Tips for a natural call</h2>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14, lineHeight: 1.5, color: 'var(--bv-t2)' }}>
+              {['Answer in two or three sentences, like a real chat.', 'Add one detail or example to each answer.', 'It is fine to pause and think. Silence beats "um".'].map((t) => (
+                <li key={t} style={{ display: 'flex', gap: 8 }}><Check size={15} aria-hidden="true" style={{ color: 'var(--bv-brand)', flexShrink: 0, marginTop: 2 }} />{t}</li>
+              ))}
+            </ul>
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 30 }}>
-            {/* COMMUNICATION SUMMARY - 5 Columns */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16 }}>
-              <StatCard icon="⚡" label="Confidence" value={<span>88<span style={{ fontSize: '1rem', color: C.textSecondary }}>/100</span></span>} />
-              <StatCard icon="🌊" label="Fluency" value={<span>92<span style={{ fontSize: '1rem', color: C.textSecondary }}>/100</span></span>} />
-              <StatCard icon="🎙️" label="Pace (WPM)" value="142" />
-              <StatCard icon="🧠" label="Clarity Score" value={<span>85<span style={{ fontSize: '1rem', color: C.textSecondary }}>/100</span></span>} />
-              <StatCard icon="🚫" label="Filler Words" value={
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', alignItems: 'center' }}>
-                  <span style={{ color: C.error || 'var(--bv-error)', fontSize: '1.1rem', fontWeight: 600 }}>uh - 3</span>
-                  <span style={{ color: C.warning || 'var(--bv-warning)', fontSize: '1.1rem', fontWeight: 600 }}>like - 2</span>
-                </div>
-              } />
-            </div>
-
-            {/* ADDITIONAL METRICS - Progress bars mapped horizontally */}
-            <GlassCard style={{ padding: '30px', display: 'flex', gap: 40, alignItems: 'center' }}>
-               <div style={{ flex: 1 }}>
-                 <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: C.textPrimary, marginBottom: 20 }}>Detailed Analysis</h3>
-                 <ProgressBar label="Vocabulary Richness" value={78} color={C.primary} />
-                 <ProgressBar label="Tone Consistency" value={90} color={C.secondary} />
-                 <ProgressBar label="Listening Ratio" value={65} color="var(--bv-coding)" />
-               </div>
-               <div style={{ flex: 1, paddingLeft: 40, borderLeft: `1px solid ${C.borderMid}` }}>
-                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                   <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'color-mix(in srgb, var(--bv-brand) 10%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', color: C.primary }}>
-                     💡
-                   </div>
-                   <div>
-                     <div style={{ fontSize: '0.85rem', color: C.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>Key Takeaway</div>
-                     <div style={{ fontSize: '1.1rem', color: C.textPrimary, fontWeight: 500 }}>Expand your vocabulary.</div>
-                   </div>
-                 </div>
-                 <p style={{ color: C.textSecondary, lineHeight: 1.6, margin: 0 }}>
-                   You rely heavily on safe, common words. Try to replace words like &quot;good&quot; or &quot;fine&quot; with more descriptive adjectives like &quot;effective&quot; or &quot;optimal&quot;.
-                 </p>
-               </div>
-            </GlassCard>
-
-            {/* CONVERSATIONAL INSIGHTS & IMPROVEMENT */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
-              <GlassCard style={{ padding: '30px', borderTop: `4px solid ${C.success || 'var(--bv-success)'}`, background: `linear-gradient(to bottom, color-mix(in srgb, var(--bv-success) 5%, transparent), transparent)` }}>
-                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: C.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 16 }}>Areas of Strength</div>
-                <ul style={{ margin: 0, paddingLeft: 20, color: C.textPrimary, fontSize: '1.05rem', lineHeight: 1.7 }}>
-                  <li style={{ marginBottom: 12 }}>You maintained strong conversational energy.</li>
-                  <li style={{ marginBottom: 12 }}>Your confidence improved throughout the session.</li>
-                  <li>You naturally explained ideas clearly without rushing.</li>
-                </ul>
-              </GlassCard>
-
-              <GlassCard style={{ padding: '30px', borderTop: `4px solid ${C.warning || 'var(--bv-warning)'}`, background: `linear-gradient(to bottom, color-mix(in srgb, var(--bv-warning) 5%, transparent), transparent)` }}>
-                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: C.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 16 }}>Opportunities for Growth</div>
-                <ul style={{ margin: 0, paddingLeft: 20, color: C.textPrimary, fontSize: '1.05rem', lineHeight: 1.7 }}>
-                  <li style={{ marginBottom: 12 }}>Pause slightly before changing topics.</li>
-                  <li style={{ marginBottom: 12 }}>Reduce transitional fillers like &quot;uh&quot; when bridging thoughts.</li>
-                  <li>Expand on personal experiences with more specific, descriptive details.</li>
-                </ul>
-              </GlassCard>
-            </div>
+          <div className="bv-card">
+            <h2 className="bv-h2" style={{ marginBottom: 6 }}>About this preview</h2>
+            <p className="bv-sub">Your replies are transcribed and scored like other sessions. Live, adaptive replies from the coach are coming next.</p>
           </div>
-
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 20 }}>
-            <NeonButton variant="outline" onClick={() => router.push('/daily-practice')} style={{ padding: '12px 30px' }}>
-              ← Back to Daily Practice
-            </NeonButton>
-            <NeonButton variant="primary" onClick={() => { setConvState('live'); setMicMode('listening'); }} style={{ padding: '12px 30px' }}>
-              Start Another Call
-            </NeonButton>
-          </div>
-
-        </div>
-      )}
-
+        </aside>
+      </div>
     </div>
   );
 }

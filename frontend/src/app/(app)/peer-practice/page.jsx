@@ -2,18 +2,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, Copy, KeyRound, Link2, MessagesSquare, ShieldCheck, UserRoundCheck, UserRoundSearch, Video } from 'lucide-react';
-
-// Room codes: 3 groups of 4 from an alphabet without look-alike characters (no 0/O, 1/I/L).
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const ROOM_RE = /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
-
-function newRoomCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  const chars = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]);
-  return [0, 4, 8].map((i) => chars.slice(i, i + 4).join('')).join('-');
-}
-
-const normalise = (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-').slice(0, 14);
+import { ROOM_RE, newRoomCode, normaliseRoomCode } from '@/lib/rooms';
 
 const STEPS = [
   { icon: Link2, title: 'Create a private room', body: 'You get a code and an invite link. Only people with the link can join.' },
@@ -112,7 +101,7 @@ export default function PeerPracticePage() {
               value={code}
               aria-invalid={Boolean(error) && !created}
               aria-describedby={error ? 'join-err' : undefined}
-              onChange={(e) => { setCode(normalise(e.target.value)); setError(''); }}
+              onChange={(e) => { setCode(normaliseRoomCode(e.target.value)); setError(''); }}
               style={{ letterSpacing: '0.06em', fontSize: 16 }}
             />
             {error && <p id="join-err" className="bv-field-error" role="alert">{error}</p>}

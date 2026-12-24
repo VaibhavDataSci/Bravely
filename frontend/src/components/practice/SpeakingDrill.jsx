@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Mic, RotateCcw, Square } from 'l
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRecorder, audioForm } from '@/lib/useRecorder';
+import { rememberProgress } from '@/lib/celebrate';
 import styles from './SpeakingDrill.module.css';
 
 const BARS = 18;
@@ -64,10 +65,11 @@ export function SpeakingDrill({ eyebrow, prompt, help, topic, tips = [] }) {
     setPhase('saving');
     setError(null);
     try {
-      const { session } = await api('/api/sessions', {
+      const { session, progress } = await api('/api/sessions', {
         method: 'POST',
         body: { transcript: result.transcript, mode: 'daily', topic, durationSec: Math.round(result.durationSec) },
       });
+      rememberProgress(progress);
       await refreshUser();
       router.push(`/report?id=${session.id}`);
     } catch (err) {
