@@ -9,7 +9,9 @@ const PUBLIC_COLUMNS = 'id, email, name, role, plan, streak, xp, preferences, "p
 // Compared against when the email is unknown so response time does not reveal which emails exist.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
 
-const authRateLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+// Many people can share one address, so it gets room. Guessing one person's password does not.
+const authRateLimit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
+const TRIES_PER_ACCOUNT = 10;
 
 function validateCredentials({ email, password }) {
   const fields = {};
@@ -67,7 +69,18 @@ export default async function authRoutes(fastify) {
     }
   });
 
+  const triesFor = fastify.createRateLimit({
+    max: TRIES_PER_ACCOUNT,
+    timeWindow: '1 minute',
+    keyGenerator: (request) => `login:${request.ip}:${String(request.body?.email ?? '').trim().toLowerCase().slice(0, 254)}`,
+  });
+
   fastify.post('/login', authRateLimit, async (request, reply) => {
+    const tries = await triesFor(request);
+    if (!tries.isAllowed && tries.isExceeded) {
+      return reply.code(429).header('retry-after', tries.ttlInSeconds)
+        .send({ error: 'Too many tries. Wait a minute, then try again.', code: 'rate_limited' });
+    }
     const body = request.body ?? {};
     if (typeof body.email !== 'string' || !body.email.trim() || typeof body.password !== 'string' || !body.password) {
       return validationError(reply, {

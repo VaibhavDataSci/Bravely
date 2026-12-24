@@ -58,9 +58,17 @@ export default async function buildApp(options = {}) {
     origin: CORS_ORIGINS,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
-  await app.register(rateLimit, { max: 100, timeWindow: '1 minute' });
-  await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } });
   await app.register(jwt, { secret: JWT_SECRET });
+  // A signed-in person is counted by account, so everyone on one college or office network gets their own allowance.
+  await app.register(rateLimit, {
+    max: 100,
+    timeWindow: '1 minute',
+    keyGenerator: (request) => {
+      const token = request.headers.authorization?.replace(/^Bearer /i, '');
+      try { return token ? `user:${app.jwt.verify(token).id}` : request.ip; } catch { return request.ip; }
+    },
+  });
+  await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } });
 
   // Routes opt in with { onRequest: [fastify.authenticate] }. The frontend logs the
   // user out on any 401 and shows a session-expired message for code "token_expired".

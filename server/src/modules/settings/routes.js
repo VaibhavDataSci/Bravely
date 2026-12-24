@@ -4,7 +4,7 @@ import * as db from '../../config/db.js';
 const BCRYPT_ROUNDS = 10;
 const PUBLIC_COLUMNS = 'id, email, name, role, plan, streak, xp, preferences, "photoURL", "createdAt"';
 // Password changes and deletion are sensitive, so they get a tighter limit than the global one.
-const sensitive = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } };
+const sensitive = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
 
 const wrongPassword = (reply) => reply.code(400).send({
   error: 'Your current password is incorrect',
