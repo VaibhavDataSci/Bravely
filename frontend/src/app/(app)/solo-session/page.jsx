@@ -224,7 +224,7 @@ const SoloPage = () => {
 
       <div className={styles.metrics} aria-live="polite">
         {tiles.map(({ l, v, note }) => (
-          <GlassCard key={l} style={{ padding: '12px 16px', minWidth: 120 }}>
+          <GlassCard key={l} style={{ padding: '12px 16px', minWidth: 0 }}>
             <div style={{ fontSize: 10, color: C.textMuted, textTransform: 'uppercase', marginBottom: 6 }}>{l}</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: C.primary, fontFamily: 'JetBrains Mono' }}>{v}</div>
             <div style={{ fontSize: 10, color: C.textMuted, marginTop: 2 }}>{note}</div>

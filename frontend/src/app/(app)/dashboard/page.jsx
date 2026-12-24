@@ -189,7 +189,7 @@ export default function DashboardPage() {
           </p>
         </div>
         <Link href={weakest ? '/daily-practice' : '/solo-select'} className="bv-btn bv-btn--primary">
-          {weakest ? 'Practise now' : 'Start'} <ArrowRight size={16} aria-hidden="true" />
+          {weakest ? 'Practise now' : 'Start your first session'} <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </section>
 

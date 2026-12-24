@@ -148,7 +148,7 @@ button, input, select, textarea { font-family: inherit; }
 .bv-sidebar-head { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px; margin-bottom: 14px; }
 .bv-logo { width: 28px; height: 28px; object-fit: contain; flex-shrink: 0; }
 .bv-wordmark { flex: 1; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
-.bv-nav-group { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bv-t4); padding: 14px 12px 6px; white-space: nowrap; }
+.bv-nav-group { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bv-t3); padding: 14px 12px 6px; white-space: nowrap; }
 .bv-nav-list { list-style: none; display: flex; flex-direction: column; gap: 1px; }
 .bv-nav-item { position: relative; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-radius: var(--bv-r); color: var(--bv-t2); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--bv-fast) var(--bv-ease), color var(--bv-fast) var(--bv-ease); }
 .bv-nav-item:hover { background: var(--bv-glass-hover); color: var(--bv-t1); }
@@ -178,8 +178,9 @@ button, input, select, textarea { font-family: inherit; }
 .bv-search { display: inline-flex; align-items: center; gap: 8px; height: 34px; width: 240px; padding: 0 8px 0 10px; border: 1px solid var(--bv-border); border-radius: var(--bv-r); background: var(--bv-s1); color: var(--bv-t3); font: inherit; font-size: 13px; cursor: pointer; transition: border-color var(--bv-fast) var(--bv-ease); }
 .bv-search:hover { border-color: var(--bv-border-strong); color: var(--bv-t2); }
 .bv-search span { flex: 1; text-align: left; }
-.bv-kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--bv-border); background: var(--bv-s2); font-family: var(--font-sans), system-ui, sans-serif; font-size: 11px; font-weight: 500; color: var(--bv-t3); }
-@media (max-width: 1023px) { .bv-search { width: 34px; padding: 0; justify-content: center; } .bv-search span, .bv-search .bv-kbd { display: none; } }
+.bv-kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--bv-border); background: var(--bv-s2); font-family: var(--font-sans), system-ui, sans-serif; font-size: 11px; font-weight: 500; color: var(--bv-t2); }
+/* Below 1024px the label is visually hidden but stays the button's accessible name. */
+@media (max-width: 1023px) { .bv-search { width: 34px; padding: 0; justify-content: center; } .bv-search .bv-kbd { display: none; } .bv-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; } }
 .bv-show-sm { display: none; }
 @media (max-width: 479px) { .bv-hide-sm { display: none; } .bv-show-sm { display: inline; } }
 @media (max-width: 767px) { .bv-toolbar { padding: 0 16px; } }
@@ -254,7 +255,8 @@ button, input, select, textarea { font-family: inherit; }
 .bv-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 16px; text-align: center; color: var(--bv-t2); font-size: 14px; line-height: 1.55; }
 .bv-empty .bv-icon-tile { margin-bottom: 4px; }
 .bv-grid { display: grid; gap: 16px; }
-.bv-grid--4 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+.bv-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1099px) { .bv-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .bv-grid--3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .bv-grid--2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 @media (max-width: 899px) { .bv-grid--2-1 { grid-template-columns: minmax(0, 1fr); } }

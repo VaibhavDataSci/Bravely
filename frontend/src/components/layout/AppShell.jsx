@@ -120,10 +120,10 @@ function Toolbar({ pathname, onSearch }) {
       </div>
 
       <div className="bv-toolbar-right" ref={ref}>
-        <button type="button" className="bv-search" onClick={onSearch} aria-label="Search and commands" aria-keyshortcuts="Control+K Meta+K">
+        <button type="button" className="bv-search" onClick={onSearch} aria-keyshortcuts="Control+K Meta+K">
           <Search size={15} aria-hidden="true" />
-          <span>Search…</span>
-          <kbd className="bv-kbd">Ctrl K</kbd>
+          <span className="bv-search-label">Search</span>
+          <kbd className="bv-kbd" aria-hidden="true">Ctrl K</kbd>
         </button>
 
         <Link href="/dashboard" className="bv-chip" data-tone="streak" data-safe={safe} title={safe ? 'Practised today' : 'Practise today to keep your streak'}>
