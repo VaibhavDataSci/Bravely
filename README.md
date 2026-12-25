@@ -10,7 +10,7 @@ estimates for your own progress. They are not a clinical, exam or hiring assessm
 | Part | Tech |
 | --- | --- |
 | `frontend/` | Next.js 16 (App Router), React 19, Tailwind 4, GSAP, three.js |
-| `server/` | Fastify 5 (ESM), PostgreSQL, JWT, Socket.IO signalling, optional BullMQ worker |
+| `server/` | Fastify 5 (ESM), PostgreSQL, JWT, Socket.IO signalling |
 | AI | Groq API: Whisper speech-to-text, `gpt-oss` chat and evaluation models |
 
 ## Run locally
@@ -49,7 +49,6 @@ Server (`server/.env`, see `server/.env.example`):
 | `PORT` | no | Default 5000. |
 | `LOG_LEVEL` | no | `info` in production, `debug` otherwise. |
 | `TRUST_PROXY` | behind a proxy | `true` (or a hop count) so rate limits see real client IPs. |
-| `REDIS_URL` | no | Enables the report worker. |
 
 Frontend (`frontend/.env.local`): `NEXT_PUBLIC_API_URL` is the API base URL. It is baked into the
 browser bundle at build time. `NEXT_PUBLIC_HUMAN_MODEL=true` enables the 3D interviewer once a
@@ -68,7 +67,7 @@ cd frontend && npm run lint && npm run build
 - Containers: `server/Dockerfile` and `frontend/Dockerfile` (multi-stage, non-root, health checks).
   Build the web image with `--build-arg NEXT_PUBLIC_API_URL=https://your-api`.
 - Probes: `GET /health` is liveness. `GET /ready` is readiness and fails with 503 when the database is down.
-- Shutdown: the API handles `SIGTERM`, drains requests, then closes Socket.IO, the worker and the DB pool.
+- Shutdown: the API handles `SIGTERM`, drains requests, then closes Socket.IO and the DB pool.
 - The frontend also deploys to Vercel or Netlify with `frontend/` as the root directory. Set `NEXT_PUBLIC_API_URL`.
 - Set `CORS_ORIGINS` to the deployed web origin, and `TRUST_PROXY` when behind a load balancer.
 

@@ -2,7 +2,7 @@ import { Server } from 'socket.io';
 import buildApp from './app.js';
 import registerSocketHandlers, { authenticateSocket } from './socket/index.js';
 import { closePool } from './config/db.js';
-import { PORT, REDIS_URL, CORS_ORIGINS } from './config/env.js';
+import { PORT, CORS_ORIGINS } from './config/env.js';
 
 async function start() {
   const app = await buildApp();
@@ -13,13 +13,6 @@ async function start() {
   });
   io.use(authenticateSocket((token) => app.jwt.verify(token)));
   registerSocketHandlers(io);
-
-  let worker;
-  if (REDIS_URL) {
-    ({ reportsWorker: worker } = await import('./queues/worker.js'));
-  } else {
-    app.log.warn('REDIS_URL not set: report worker disabled');
-  }
 
   await app.listen({ port: PORT, host: '0.0.0.0' });
 
@@ -33,7 +26,6 @@ async function start() {
     force.unref();
     try {
       await io.close();
-      await worker?.close();
       await app.close();
       await closePool();
       process.exit(0);

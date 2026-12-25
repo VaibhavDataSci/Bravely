@@ -22,9 +22,6 @@ export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 // Required for any route that touches the database. Checked lazily so /health works without it.
 export const POSTGRES_URL = process.env.POSTGRES_URL;
 
-// Optional. The reports worker only starts when this is set.
-export const REDIS_URL = process.env.REDIS_URL;
-
 // Optional. Without a key the /api/ai routes report that AI is not configured.
 // Model IDs are checked against console.groq.com/docs/models; the Llama 3.x models were shut down.
 export const GROQ_API_KEY = process.env.GROQ_API_KEY || '';

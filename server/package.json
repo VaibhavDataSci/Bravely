@@ -22,10 +22,8 @@
     "@fastify/multipart": "^10.0.0",
     "@fastify/rate-limit": "^10.3.0",
     "bcrypt": "^6.0.0",
-    "bullmq": "^5.76.8",
     "dotenv": "^17.4.2",
     "fastify": "^5.8.5",
-    "ioredis": "^5.10.1",
     "pg": "^8.20.0",
     "socket.io": "^4.8.3",
     "unpdf": "^3.1.0"
