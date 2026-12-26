@@ -102,4 +102,18 @@ describe('account safety', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, ()
     assert.deepEqual([data.account.name, data.sessions[0].transcript, data.xp.length, data.resume], ['Only Me', words, 1, null]);
     for (const secret of ['passwordHash', '$2b$', 'googleId', b.id, 'Someone Else']) assert.ok(!res.body.includes(secret), secret);
   });
+
+  test('a block can be seen and lifted by the person who made it, without showing a user id', async () => {
+    const [a, b] = [await person(), await person('Ravi Kumar')];
+    await query('INSERT INTO blocks (blocker, blocked) VALUES ($1, $2)', [a.id, b.id]);
+    const list = await app.inject({ url: '/api/peers/blocks', headers: a.headers });
+    const [block] = list.json().blocks;
+    assert.equal(block.name, 'Ravi');
+    assert.ok(!list.body.includes(b.id));
+    assert.deepEqual((await app.inject({ url: '/api/peers/blocks', headers: b.headers })).json().blocks, []);
+    const lift = (who) => app.inject({ method: 'DELETE', url: `/api/peers/blocks/${block.key}`, headers: who.headers });
+    assert.equal((await lift(b)).statusCode, 404);
+    assert.equal((await lift(a)).statusCode, 200);
+    assert.equal((await lift(a)).statusCode, 404);
+  });
 });
