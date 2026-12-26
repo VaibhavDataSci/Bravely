@@ -41,3 +41,10 @@ export const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:3000'
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+// Where the web app lives. Links in emails start with this.
+export const APP_URL = (process.env.APP_URL || CORS_ORIGINS[0] || 'http://localhost:3000').replace(/\/$/, '');
+
+// Optional. Any mail service that speaks SMTP. Without both, "Forgot password?" is not offered.
+export const SMTP_URL = process.env.SMTP_URL || '';
+export const MAIL_FROM = process.env.MAIL_FROM || '';

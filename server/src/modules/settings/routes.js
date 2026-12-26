@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import * as db from '../../config/db.js';
 import { checkGoogle, credentialSchema } from '../auth/google.js';
+import { forgetResets, tellPasswordChanged } from '../auth/reset.js';
 import { PUBLIC_COLUMNS, isValidEmail, issueToken, passwordProblem } from '../auth/routes.js';
 
 const BCRYPT_ROUNDS = 10;
@@ -128,6 +129,7 @@ export default async function settingsRoutes(fastify) {
     try {
       const { rows: [user] } = await db.query(`UPDATE users SET email = $2 WHERE id = $1 RETURNING ${PUBLIC_COLUMNS}`,
         [request.user.id, request.body.email.trim().toLowerCase()]);
+      await forgetResets(user.id);
       // The token carries the email, so the old one is replaced.
       return { token: issueToken(fastify, user), user };
     } catch (err) {
@@ -159,6 +161,8 @@ export default async function settingsRoutes(fastify) {
     // This server's clock is used because it also dates the token.
     const { rows: [user] } = await db.query(
       `UPDATE users SET "passwordHash" = $2, "signedOutAt" = $3 WHERE id = $1 RETURNING ${PUBLIC_COLUMNS}`, [request.user.id, hash, new Date()]);
+    await forgetResets(user.id);
+    tellPasswordChanged(user.email).catch((err) => request.log.error({ err }, 'could not send a password notice'));
     return { ok: true, token: issueToken(fastify, user), user };
   });
 

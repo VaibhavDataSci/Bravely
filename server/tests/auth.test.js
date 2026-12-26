@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
+process.env.SMTP_URL = '';
 // Empty, so this file always sees a server without Google sign-in.
 process.env.GOOGLE_CLIENT_ID = '';
 
@@ -63,7 +64,7 @@ test('protected stub routes require authentication', async () => {
 
 test('without a client id, Google sign-in says it is off', async () => {
   const config = await app.inject({ method: 'GET', url: '/api/auth/config' });
-  assert.deepEqual(config.json(), { googleClientId: null });
+  assert.deepEqual(config.json(), { googleClientId: null, passwordReset: false });
   const res = await app.inject({ method: 'POST', url: '/api/auth/google', payload: { credential: 'a.b.c' } });
   assert.equal(res.statusCode, 503);
   assert.equal(res.json().code, 'google_off');

@@ -1,7 +1,9 @@
 import bcrypt from 'bcrypt';
 import * as db from '../../config/db.js';
 import { GOOGLE_CLIENT_ID, JWT_EXPIRES_IN } from '../../config/env.js';
+import { mailOn } from '../../config/mail.js';
 import { checkGoogle, credentialSchema } from './google.js';
+import { TOKEN, resetIsValid, sendReset, tellPasswordChanged, useReset } from './reset.js';
 
 const BCRYPT_ROUNDS = 10;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,6 +17,7 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
 // Many people can share one address, so it gets room. Guessing one person's password does not.
 const authRateLimit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 const TRIES_PER_ACCOUNT = 10;
+const RESETS_PER_ADDRESS = 5;
 
 export const isValidEmail = (email) => typeof email === 'string' && EMAIL_RE.test(email.trim()) && email.length <= 254;
 
@@ -43,7 +46,7 @@ function validationError(reply, fields) {
 }
 
 export default async function authRoutes(fastify) {
-  fastify.get('/config', async () => ({ googleClientId: GOOGLE_CLIENT_ID || null }));
+  fastify.get('/config', async () => ({ googleClientId: GOOGLE_CLIENT_ID || null, passwordReset: mailOn() }));
 
   const findByGoogleId = async (sub) => {
     const { rows: [user] } = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM users WHERE "googleId" = $1`, [sub]);
@@ -153,6 +156,41 @@ export default async function authRoutes(fastify) {
       request.log.error(err);
       return reply.code(500).send({ error: 'Something went wrong. Please try again.' });
     }
+  });
+
+  const resetsFor = fastify.createRateLimit({
+    max: RESETS_PER_ADDRESS,
+    timeWindow: '1 hour',
+    keyGenerator: (request) => `forgot:${request.body.email.trim().toLowerCase()}`,
+  });
+
+  // The answer is the same, and as quick, whether or not the address has an account.
+  fastify.post('/forgot', {
+    ...authRateLimit,
+    schema: { body: { type: 'object', required: ['email'], properties: { email: { type: 'string', maxLength: 320 } } } },
+  }, async (request, reply) => {
+    if (!mailOn()) return reply.code(503).send({ error: 'Password reset is not set up on this server.', code: 'mail_off' });
+    if (!isValidEmail(request.body.email)) return validationError(reply, { email: 'Enter a valid email address' });
+    const sent = await resetsFor(request);
+    if (!sent.isAllowed && sent.isExceeded) {
+      return reply.code(429).header('retry-after', sent.ttlInSeconds)
+        .send({ error: 'We already sent several links. Check your spam folder, or try again in an hour.', code: 'rate_limited' });
+    }
+    sendReset(request.body.email.trim().toLowerCase()).catch((err) => request.log.error({ err }, 'could not send a reset email'));
+    return { ok: true };
+  });
+
+  fastify.post('/reset', {
+    ...authRateLimit,
+    schema: { body: { type: 'object', required: ['token', 'password'], properties: { token: TOKEN, password: { type: 'string', maxLength: 200 } } } },
+  }, async (request, reply) => {
+    const { token, password } = request.body;
+    const problem = passwordProblem(password);
+    if (problem) return validationError(reply, { password: problem });
+    const done = (await resetIsValid(token)) && (await useReset(token, await bcrypt.hash(password, BCRYPT_ROUNDS), PUBLIC_COLUMNS));
+    if (!done) return reply.code(400).send({ error: 'This link has been used or is too old. Ask for a new one.', code: 'reset_expired' });
+    tellPasswordChanged(done.user.email, done.unlinked).catch((err) => request.log.error({ err }, 'could not send a password notice'));
+    return { token: issueToken(fastify, done.user), user: done.user };
   });
 
   fastify.get('/me', { onRequest: [fastify.authenticate] }, async (request, reply) => {

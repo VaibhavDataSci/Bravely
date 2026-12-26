@@ -60,7 +60,7 @@ describe('Google sign-in and account changes', { skip: !POSTGRES_URL && 'POSTGRE
 
   test('config publishes the client id without a session', async () => {
     const res = await call('GET', '/api/auth/config');
-    assert.deepEqual(res.json(), { googleClientId: process.env.GOOGLE_CLIENT_ID });
+    assert.deepEqual(res.json(), { googleClientId: process.env.GOOGLE_CLIENT_ID, passwordReset: false });
   });
 
   test('a new verified address creates a passwordless account, and signing in again finds it', async () => {
