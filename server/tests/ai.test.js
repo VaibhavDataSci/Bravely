@@ -92,3 +92,14 @@ test('pauses nobody measured stay unknown and steadiness needs all three measure
   assert.equal(steadiness({ pace: 90, pauses: null, fillers: 80 }), null);
   assert.equal(steadiness({ pace: 100, pauses: 100, fillers: 100 }), 100);
 });
+
+test('words Whisper makes up from silence are not an answer, short real answers are', async () => {
+  const { madeUp } = await import('../src/ai/groq.js');
+  // Timings copied from real Groq replies.
+  const thanks = (end, segment) => ({ text: 'Thank you.', words: [{ word: 'Thank', start: 0, end: end / 2 }, { word: 'you.', start: end / 2, end }], segments: [{ end: segment }] });
+  assert.equal(madeUp({ duration: 5, ...thanks(0.24, 29.98) }), true);
+  assert.equal(madeUp({ duration: 8, text: '.', words: [{ word: '.', start: 0.02, end: 1.66 }], segments: [{ end: 8 }] }), true);
+  assert.equal(madeUp({ duration: 0.89, ...thanks(0.66, 0.58) }), false);
+  assert.equal(madeUp({ duration: 1.6, text: 'Yes, I think so.', words: [{ start: 0, end: 0.5 }, { start: 0.5, end: 1.3 }], segments: [{ end: 1.3 }] }), false);
+  assert.equal(madeUp({ duration: 9, text: 'one two three four five', words: [], segments: [] }), false);
+});

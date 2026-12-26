@@ -199,3 +199,19 @@ test('a failing AI service leaves its reason in the server log, never in the ans
   assert.equal(next.body.includes('api key') || judged.body.includes('api key'), false);
   assert.equal(judged.json().feedback, null);
 });
+
+test('silence is refused, and a short wait for the AI service is not shown to the person', async () => {
+  const send = () => app.inject({
+    method: 'POST', url: '/api/ai/transcribe', headers: { ...headers(), 'content-type': 'multipart/form-data; boundary=x' },
+    payload: `--x\r\ncontent-disposition: form-data; name="file"; filename="a.webm"\r\ncontent-type: audio/webm\r\n\r\n${'0'.repeat(3000)}\r\n--x--\r\n`,
+  });
+  mockGroq(() => json({ text: 'Thank you.', duration: 5, segments: [{ end: 29.98, no_speech_prob: 0 }], words: [{ word: 'Thank', start: 0, end: 0.22 }, { word: 'you.', start: 0.22, end: 0.24 }] }));
+  const quiet = await send();
+  assert.equal(quiet.statusCode, 422);
+  assert.equal(quiet.json().code, 'no_speech');
+
+  let calls = 0;
+  mockGroq(() => { calls += 1; return calls === 1 ? new Response('busy', { status: 429, headers: { 'retry-after': '1' } }) : json({ text: 'one two three four five', duration: 3, segments: [], words: [] }); });
+  assert.equal((await send()).statusCode, 200);
+  assert.equal(calls, 2);
+});

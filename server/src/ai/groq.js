@@ -23,10 +23,11 @@ async function groqFetch(path, init, { timeoutMs = 20000 } = {}) {
   });
 
   let res = await run();
-  // One short retry on rate limits, honouring retry-after. Longer waits are returned to the caller.
+  // One retry on rate limits, honouring retry-after. The free plan takes 10 recordings a minute, so waits of about 6 seconds
+  // are normal and better than asking the person to send the answer again. Longer waits are returned to the caller.
   if (res.status === 429) {
     const wait = Number(res.headers.get('retry-after')) || 0;
-    if (wait > 0 && wait <= 3) {
+    if (wait > 0 && wait <= 8) {
       await new Promise((r) => setTimeout(r, wait * 1000));
       res = await run();
     }
@@ -43,6 +44,18 @@ async function groqFetch(path, init, { timeoutMs = 20000 } = {}) {
     throw err;
   }
   return res;
+}
+
+/**
+ * Whisper writes "Thank you." or a lone dot when it hears nothing, and reports no doubt about it. The timing gives it away:
+ * two words in a quarter of a second, or a sentence that ends long after the recording does.
+ */
+export function madeUp({ text, duration, words = [], segments = [] }) {
+  const count = tokenize(text).length;
+  if (!count) return true;
+  if (count > 4) return false;
+  const rushed = words.length > 1 && (words.at(-1).end - words[0].start) / words.length < 0.15;
+  return rushed || (duration > 0 && (segments.at(-1)?.end ?? 0) > duration + 1);
 }
 
 /**
@@ -66,7 +79,7 @@ export async function transcribe({ buffer, filename = 'audio.webm', mimetype = '
     ? segments.reduce((s, x) => s + (x.no_speech_prob || 0), 0) / segments.length
     : 0;
   return {
-    text: (data.text || '').trim(),
+    text: madeUp(data) ? '' : data.text.trim(),
     durationSec: data.duration || 0,
     words: (data.words || []).map((w) => ({ word: w.word, start: w.start, end: w.end })),
     noSpeechProb,
