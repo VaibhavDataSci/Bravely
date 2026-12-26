@@ -1,6 +1,7 @@
 import * as db from '../../config/db.js';
 import { analyzeSpeech } from '../../ai/metrics.js';
 import { scoreSpeech } from '../../ai/scoring.js';
+import { zoneOf } from './days.js';
 import { levelFromXp, nextStreak, xpForSession, activeStreak } from './progress.js';
 
 const MODES = ['general', 'interview', 'discussion', 'daily'];
@@ -28,6 +29,7 @@ export default async function sessionRoutes(fastify) {
     },
   }, async (request, reply) => {
     const { transcript, mode = 'general', topic, question, durationSec, feedback = null } = request.body;
+    const zone = zoneOf(request);
     const metrics = analyzeSpeech(transcript, { durationSec });
     const fluency = scoreSpeech(metrics, {
       structure: feedback?.structure,
@@ -44,7 +46,7 @@ export default async function sessionRoutes(fastify) {
           await client.query('ROLLBACK');
           return null;
         }
-        const streak = nextStreak(user.streak);
+        const streak = nextStreak(user.streak, undefined, zone);
         const totalXp = user.xp + xp;
         const { rows: [session] } = await client.query(
           `INSERT INTO sessions ("userId", mode, topic, question, transcript, "durationSec", metrics, fluency, feedback, degraded, score, xp)
@@ -64,7 +66,7 @@ export default async function sessionRoutes(fastify) {
 
     return reply.code(201).send({
       session: { ...saved.session, metrics, fluency, feedback },
-      progress: { xpEarned: xp, xp: saved.xp, ...levelFromXp(saved.xp), streak: activeStreak(saved.streak) },
+      progress: { xpEarned: xp, xp: saved.xp, ...levelFromXp(saved.xp), streak: activeStreak(saved.streak, undefined, zone) },
     });
   });
 

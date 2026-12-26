@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
 
-const { xpForSession, levelFromXp, nextStreak, activeStreak } = await import('../src/modules/sessions/progress.js');
+const { xpForSession, levelFromXp, nextStreak, activeStreak, practisedToday } = await import('../src/modules/sessions/progress.js');
+const { validZone } = await import('../src/modules/sessions/days.js');
 
 describe('progress rules', () => {
   test('xp rewards score and effort, and still pays a little for unscored sessions', () => {
@@ -31,6 +32,38 @@ describe('progress rules', () => {
     assert.equal(reset.best, 2);
   });
 
+  test('days follow the person\'s own clock, so early mornings in India each count', () => {
+    const mornings = ['2026-12-21T06:30+05:30', '2026-12-22T05:00+05:30', '2026-12-23T06:30+05:30'].map((t) => new Date(t));
+    const days = (zone) => mornings.reduce((s, now) => nextStreak(s, now, zone), undefined);
+    assert.deepEqual(days('Asia/Calcutta'), { current: 3, best: 3, lastDay: '2026-12-23', zone: 'Asia/Calcutta' });
+    assert.equal(days('UTC').current, 1);
+    // Just before and just after midnight are two days, and two answers after midnight are one.
+    const late = nextStreak(undefined, new Date('2026-12-21T23:55+05:30'), 'Asia/Kolkata');
+    const after = nextStreak(late, new Date('2026-12-22T00:05+05:30'), 'Asia/Kolkata');
+    assert.equal(after.current, 2);
+    assert.equal(nextStreak(after, new Date('2026-12-22T23:00+05:30'), 'Asia/Kolkata').current, 2);
+    // Practised, then shown the same evening and the next, without a zone being sent.
+    assert.equal(activeStreak(after, new Date('2026-12-23T23:00+05:30')), 2);
+    assert.equal(activeStreak(after, new Date('2026-12-24T00:30+05:30')), 0);
+  });
+
+  test('flying does not break a streak or add a free day', () => {
+    // Monday night in Los Angeles, then a long flight: the next chance is Wednesday in Tokyo.
+    const home = { current: 9, best: 9, lastDay: '2026-12-21', zone: 'America/Los_Angeles' };
+    assert.equal(nextStreak(home, new Date('2026-12-23T08:00+09:00'), 'Asia/Tokyo').current, 10);
+    assert.equal(nextStreak(home, new Date('2026-12-25T08:00+09:00'), 'Asia/Tokyo').current, 1);
+    // West, into a day already practised: nothing changes and the later day is kept.
+    const tokyo = { current: 4, best: 4, lastDay: '2026-12-23', zone: 'Asia/Tokyo' };
+    const west = nextStreak(tokyo, new Date('2026-12-22T20:00-08:00'), 'America/Los_Angeles');
+    assert.deepEqual([west.current, west.lastDay], [4, '2026-12-23']);
+    assert.equal(practisedToday(tokyo, new Date('2026-12-22T20:00-08:00'), 'America/Los_Angeles'), true);
+  });
+
+  test('only real time zones are believed', () => {
+    for (const bad of [undefined, '', 'Mars/Base', "UTC'; DROP TABLE users", 'x'.repeat(200), ['UTC']]) assert.equal(validZone(bad), null);
+    assert.ok(validZone('Asia/Calcutta') && validZone('Asia/Kolkata') && validZone('UTC'));
+  });
+
   test('a streak that lapsed is shown as 0', () => {
     const streak = { current: 4, best: 4, lastDay: '2026-03-01' };
     assert.equal(activeStreak(streak, new Date('2026-03-02T09:00:00Z')), 4);
@@ -39,7 +72,7 @@ describe('progress rules', () => {
 });
 
 // Real database path. Skipped when no database is configured.
-const { POSTGRES_URL } = await import('../src/config/env.js');
+const { POSTGRES_URL, CORS_ORIGINS } = await import('../src/config/env.js');
 describe('sessions API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () => {
   let app;
   let auth;
@@ -97,6 +130,34 @@ describe('sessions API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
 
     const report = (await app.inject({ method: 'GET', url: '/api/reports/latest', headers: auth })).json();
     assert.equal(report.report.id, list.items[0].id);
+  });
+
+  test('the dashboard puts each session on the person\'s own day', async () => {
+    const mail = `zone-${email}`;
+    const made = (await app.inject({ method: 'POST', url: '/api/auth/signup', payload: { email: mail, name: 'Early', password: 'password123' } })).json();
+    const headers = { authorization: `Bearer ${made.token}` };
+    const db = await import('../src/config/db.js');
+    // 05:00 and 21:00 yesterday in India. In London those are two different days.
+    const yesterday = new Date(Date.now() + 5.5 * 3600e3 - 24 * 3600e3).toISOString().slice(0, 10);
+    for (const [time, score, range] of [['05:00', 60, [50, 70]], ['21:00', 71, null]]) {
+      await db.query('INSERT INTO sessions ("userId", mode, transcript, "durationSec", metrics, fluency, score, "createdAt") VALUES ($1, \'daily\', \'x\', 60, \'{}\', $2, $3, $4)',
+        [made.user.id, range ? { range } : {}, score, `${yesterday}T${time}:00+05:30`]);
+    }
+    const days = async (zone) => (await app.inject({ url: '/api/dashboard/summary', headers: { ...headers, ...(zone && { 'x-time-zone': zone }) } })).json();
+    const india = await days('Asia/Calcutta');
+    assert.deepEqual(india.activity, [{ day: yesterday, sessions: 2 }]);
+    assert.deepEqual(india.trend, [{ day: yesterday, score: 66, sessions: 2, low: 50, high: 70 }]);
+    assert.equal((await days('Europe/London')).activity.length, 2);
+    assert.equal((await days('Not/AZone')).activity.length, 2);
+
+    const saved = await app.inject({ method: 'POST', url: '/api/sessions', headers: { ...headers, 'x-time-zone': 'Pacific/Kiritimati' }, payload: { transcript, durationSec: 90 } });
+    assert.equal(saved.statusCode, 201);
+    const { rows: [{ streak }] } = await db.query('SELECT streak FROM users WHERE id = $1', [made.user.id]);
+    assert.deepEqual(streak, { current: 1, best: 1, lastDay: new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10), zone: 'Pacific/Kiritimati' });
+    // The browser asks first whether it may send the time zone.
+    const ask = await app.inject({ method: 'OPTIONS', url: '/api/dashboard/summary', headers: { origin: CORS_ORIGINS[0], 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization,x-time-zone' } });
+    assert.match(ask.headers['access-control-allow-headers'], /x-time-zone/);
+    await db.query('DELETE FROM users WHERE id = $1', [made.user.id]);
   });
 
   test('sessions are private to their owner', async () => {
