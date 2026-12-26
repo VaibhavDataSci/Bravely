@@ -1,6 +1,6 @@
 import dotenv from 'dotenv';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const MIN_JWT_SECRET_LENGTH = 32;
 
@@ -32,7 +32,10 @@ export const GROQ_STT_MODEL = process.env.GROQ_STT_MODEL || 'whisper-large-v3-tu
 // cause hallucinated words, so it is off by default. Measure on real recordings before enabling.
 export const GROQ_STT_PROMPT = process.env.GROQ_STT_PROMPT || '';
 
-export const CORS_ORIGINS =(process.env.CORS_ORIGINS || 'http://localhost:3000')
+// Optional. Turns on "Continue with Google". From console.cloud.google.com: an OAuth client ID of type Web.
+export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+
+export const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:3000')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
