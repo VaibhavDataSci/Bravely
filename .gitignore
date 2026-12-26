@@ -23,10 +23,39 @@ dist-ssr
 *.sln
 *.sw?
 
-# agent artifacts
+# local tool output
 .playwright-mcp/
+.code-review-graph/
 
 # local environment files (keep the examples)
 .env
 .env.*
 !.env.example
+
+# keys and certificates
+*.pem
+*.key
+*.p12
+
+# build and test output
+.next/
+coverage/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# database copies and archives
+*.dump
+*.sql.gz
+*.tar.gz
+*.zip
+
+# operating system
+Thumbs.db
+desktop.ini
+.directory
+.Trash-*/
