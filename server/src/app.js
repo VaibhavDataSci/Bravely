@@ -21,6 +21,8 @@ import reportsRoutes from './modules/reports/routes.js';
 import settingsRoutes from './modules/settings/routes.js';
 import aiRoutes from './modules/ai/routes.js';
 import sessionRoutes from './modules/sessions/routes.js';
+import playRoutes from './modules/play/routes.js';
+import friendRoutes from './modules/friends/routes.js';
 
 export default async function buildApp(options = {}) {
   const app = fastify({
@@ -127,6 +129,8 @@ export default async function buildApp(options = {}) {
   app.register(settingsRoutes, { prefix: '/api/settings' });
   app.register(aiRoutes, { prefix: '/api/ai' });
   app.register(sessionRoutes, { prefix: '/api/sessions' });
+  app.register(playRoutes, { prefix: '/api/play' });
+  app.register(friendRoutes, { prefix: '/api/friends' });
 
   return app;
 }

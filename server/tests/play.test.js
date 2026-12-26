@@ -8,6 +8,7 @@ process.env.GROQ_API_KEY = 'test-key';
 const { POSTGRES_URL } = await import('../src/config/env.js');
 const { GROUP_SIZE, weekOf, joinLeague, settleOld, standings, tierOf } = await import('../src/modules/play/league.js');
 const { publicName } = await import('../src/modules/play/people.js');
+const { countNewWords } = await import('../src/modules/play/routes.js');
 const { award, transaction } = await import('../src/modules/sessions/award.js');
 
 test('a league week starts on Monday in UTC', () => {
@@ -23,11 +24,23 @@ test('other people see a first name only', () => {
   assert.equal(publicName(''), 'Player');
 });
 
-describe('leagues', { skip: !POSTGRES_URL && 'POSTGRES_URL not set', concurrency: false }, () => {
+test('new words are the ones never used before, ignoring short words', () => {
+  assert.equal(countNewWords(['We measured latency and latency again', 'We measured nothing']), 2);
+  assert.equal(countNewWords(['only four here now']), 3);
+});
+
+describe('leagues and friends', { skip: !POSTGRES_URL && 'POSTGRES_URL not set', concurrency: false }, () => {
   let app;
   let db;
   const made = [];
 
+  const signup = async (name) => {
+    const res = await app.inject({ method: 'POST', url: '/api/auth/signup', remoteAddress: `10.0.${made.length}.1`, payload: { email: `play-${randomUUID()}@example.com`, name, password: 'password123' } });
+    const { token, user } = res.json();
+    made.push(user.id);
+    const call = (method, url, payload, extra = {}) => app.inject({ method, url, headers: { authorization: `Bearer ${token}`, ...extra }, payload });
+    return { id: user.id, name, call };
+  };
   // Password hashing is slow and not what these tests are about.
   const player = async (name = 'Player') => {
     const { rows: [u] } = await db.query('INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id', [`play-${randomUUID()}@example.com`, name]);
@@ -37,6 +50,12 @@ describe('leagues', { skip: !POSTGRES_URL && 'POSTGRES_URL not set', concurrency
     return { id: u.id, name, call };
   };
   const give = (id, xp, at = new Date(), source = 'daily') => transaction(db, (c) => award(c, id, xp, source, { now: at }));
+  const befriend = async (a, b) => {
+    const { code } = (await b.call('GET', '/api/friends')).json();
+    assert.equal((await a.call('POST', '/api/friends', { code })).statusCode, 201);
+    assert.equal((await b.call('POST', `/api/friends/${a.id}/accept`)).statusCode, 200);
+  };
+
   before(async () => {
     const { default: buildApp } = await import('../src/app.js');
     app = await buildApp({ logger: false });
@@ -97,5 +116,54 @@ describe('leagues', { skip: !POSTGRES_URL && 'POSTGRES_URL not set', concurrency
     await give(p.id, 7, new Date('2020-10-18T23:59:59Z'));
     assert.equal(weekOf(monday(40)), '2020-10-12');
     assert.equal((await standings(db, league))[0].xp, 17);
+  });
+
+  test('the play page is honest for a new person, then shows the league without private data', async () => {
+    const a = await signup('Asha Rao');
+    const empty = (await a.call('GET', '/api/play')).json();
+    assert.equal(empty.latest, null);
+    assert.equal(empty.league.table, null);
+    assert.deepEqual(empty.streak, { days: 0, best: 0, today: false });
+    await give(a.id, 30);
+    const now = (await a.call('GET', '/api/play')).json();
+    assert.deepEqual(now.streak, { days: 1, best: 1, today: true });
+    const row = now.league.table.find((p) => p.you);
+    assert.deepEqual(Object.keys(row).sort(), ['buddy', 'name', 'rank', 'xp', 'you']);
+    assert.equal(row.name, 'Asha');
+    assert.equal((await a.call('PUT', '/api/play/buddy', { buddy: 'leo' })).json().buddy, 'leo');
+    assert.equal((await a.call('PUT', '/api/play/buddy', { buddy: 'pikachu' })).statusCode, 400);
+  });
+
+  // ---- friends
+  test('friends: asking, accepting, and what is not allowed', async () => {
+    const [a, b, c] = await Promise.all([player('Asha Rao'), player('Rohan Das'), player('Cat')]);
+    const own = (await a.call('GET', '/api/friends')).json();
+    assert.match(own.code, /^[A-Z2-9]{8}$/);
+    assert.equal((await a.call('GET', '/api/friends')).json().code, own.code);
+    assert.equal((await a.call('POST', '/api/friends', { code: own.code })).json().code, 'own_code');
+    assert.equal((await b.call('POST', '/api/friends', { code: 'ZZZZZZZZ' })).json().code, 'unknown_code');
+
+    assert.deepEqual((await b.call('POST', '/api/friends', { code: own.code.toLowerCase() })).json(), { accepted: false });
+    // Asking twice, or accepting your own request, does not make you friends.
+    assert.deepEqual((await b.call('POST', '/api/friends', { code: own.code })).json(), { accepted: false });
+    assert.equal((await b.call('POST', `/api/friends/${a.id}/accept`)).statusCode, 404);
+    assert.equal((await c.call('POST', `/api/friends/${a.id}/accept`)).statusCode, 404);
+    const waiting = (await b.call('GET', '/api/friends')).json();
+    assert.deepEqual(waiting.waiting, [{ id: a.id }]);
+
+    assert.equal((await a.call('GET', '/api/friends')).json().requests[0].name, 'Rohan');
+    assert.equal((await a.call('POST', `/api/friends/${b.id}/accept`)).statusCode, 200);
+    const [f] = (await a.call('GET', '/api/friends')).json().friends;
+    assert.deepEqual(Object.keys(f).sort(), ['buddy', 'id', 'name', 'nudged', 'streak', 'today', 'xp']);
+    await a.call('DELETE', `/api/friends/${b.id}`);
+    assert.deepEqual((await b.call('GET', '/api/friends')).json().friends, []);
+  });
+
+  test('two people asking each other at the same moment become friends once', async () => {
+    const [a, b] = await Promise.all([player(), player()]);
+    const [ca, cb] = await Promise.all([a, b].map(async (p) => (await p.call('GET', '/api/friends')).json().code));
+    await Promise.all([a.call('POST', '/api/friends', { code: cb }), b.call('POST', '/api/friends', { code: ca })]);
+    assert.equal((await a.call('GET', '/api/friends')).json().friends.length, 1);
+    assert.equal((await b.call('GET', '/api/friends')).json().friends.length, 1);
   });
 });
