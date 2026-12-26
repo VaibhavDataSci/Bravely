@@ -395,3 +395,109 @@ test('without CODE_RUNNER_URL there are no server languages', async () => {
     { cwd: new URL('..', import.meta.url), env: { ...process.env, CODE_RUNNER_URL: '' } });
   assert.equal(stdout.trim().split('\n').at(-1), '{}');
 });
+
+describe('coding rounds', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () => {
+  const emails = [];
+  const signup = async () => {
+    const email = `coding-${randomUUID()}@example.com`;
+    emails.push(email);
+    const res = await app.inject({ method: 'POST', url: '/api/auth/signup', remoteAddress: address(), payload: { email, name: 'Test', password: 'password123' } });
+    assert.equal(res.statusCode, 201);
+    return { authorization: `Bearer ${res.json().token}` };
+  };
+  let auth;
+  const result = (problemId, passed, over = {}) =>
+    ({ problemId, lang: 'python', passed, total: PROBLEMS.find((p) => p.id === problemId).cases.length, hints: 0, ...over });
+  const save = (results, clientId = randomUUID(), headers = auth) => call('POST', '/rounds', { clientId, durationSec: 300, results }, headers);
+  const summary = async (headers = auth) => (await app.inject({ method: 'GET', url: '/api/dashboard/summary', headers, remoteAddress: address() })).json();
+
+  before(async () => { auth = await signup(); });
+  after(async () => {
+    const db = await import('../src/config/db.js');
+    await db.query('DELETE FROM users WHERE email = ANY($1)', [emails]);
+  });
+
+  test('saving a round pays for first solves only, up to 30 a day', async () => {
+    const first = await save([result('two-sum', 3), result('max-subarray', 1)]);
+    assert.equal(first.statusCode, 201, first.body);
+    assert.equal(first.json().round.solved, 1);
+    assert.equal(first.json().round.total, 2);
+    assert.equal(first.json().progress.xpEarned, 11);
+    assert.equal(first.json().progress.streak, 1);
+    assert.equal((await save([result('two-sum', 0)])).json().progress.xpEarned, 0);
+    assert.equal((await save([result('two-sum', 3)])).json().progress.xpEarned, 3);
+    assert.equal((await save([result('max-subarray', 3), result('min-window', 3)])).json().progress.xpEarned, 16);
+    const capped = await save([result('valid-parens', 4)]);
+    assert.equal(capped.statusCode, 201);
+    assert.deepEqual(capped.json().progress, { xpEarned: 0, xp: 30, level: 1, xpIntoLevel: 30, xpForNext: 200, streak: 1, streakGrew: false });
+    assert.equal(capped.json().round.xp, 0);
+  });
+
+  test('the same round sent again, even at once, is saved and paid once', async () => {
+    const who = await signup();
+    const id = randomUUID();
+    const replies = await Promise.all([1, 2, 3, 4].map(() => save([result('two-sum', 3)], id, who)));
+    assert.deepEqual(replies.map((r) => r.statusCode).sort(), [200, 200, 200, 201]);
+    assert.equal(new Set(replies.map((r) => r.json().round.id)).size, 1);
+    assert.equal((await summary(who)).progress.xp, 11);
+    assert.equal((await summary(who)).totals.codingRounds, 1);
+  });
+
+  test('made-up counts, repeats and unknown problems are refused', async () => {
+    const bad = [
+      [result('two-sum', 4)],
+      [result('two-sum', 1, { total: 1 })],
+      [result('two-sum', 3), result('two-sum', 3)],
+      [],
+      Array(9).fill(result('two-sum', 3)),
+      [result('two-sum', 3, { lang: 'ruby' })],
+      [{ problemId: 'nope', lang: 'java', passed: 1, total: 1, hints: 0 }],
+    ];
+    for (const results of bad) assert.equal((await save(results)).statusCode, 400, JSON.stringify(results));
+  });
+
+  test('code and failed tests come back with the round, and stay out of the list', async () => {
+    const who = await signup();
+    const total = result('two-sum', 1).total;
+    const sent = result('two-sum', 1, { code: 'print("hi\0")\ud83d', misses: [{ i: 1, got: 'None' }, { i: 2, error: 'Line 1: KeyError: 4' }] });
+    const saved = await save([sent], randomUUID(), who);
+    assert.equal(saved.statusCode, 201, saved.body);
+    const { round } = (await call('GET', `/rounds/${saved.json().round.id}`, undefined, who)).json();
+    assert.deepEqual(round.problems, [{ ...sent, code: 'print("hi")\ufffd' }]);
+    assert.deepEqual((await call('GET', '/rounds', undefined, who)).json().items[0].problems, [result('two-sum', 1)]);
+
+    const bad = [{ misses: [{ i: total, got: '1' }] }, { misses: [{ i: 1 }, { i: 1 }] }, { misses: [{ i: 0 }, { i: 1 }, { i: 2 }] }, { code: 'x'.repeat(20001) }, { error: 'x'.repeat(301) }];
+    for (const over of bad) assert.equal((await save([result('two-sum', 1, over)], randomUUID(), who)).statusCode, 400, JSON.stringify(over).slice(0, 80));
+  });
+
+  test('a round can be deleted by its owner only, and the XP stays', async () => {
+    const [who, other] = [await signup(), await signup()];
+    const { id } = (await call('POST', '/rounds', { clientId: randomUUID(), durationSec: 60, results: [result('two-sum', 3)] }, who)).json().round;
+    const { xp } = (await summary(who)).progress;
+    assert.ok(xp > 0);
+    assert.equal((await call('DELETE', `/rounds/${id}`, undefined, other)).statusCode, 404);
+    assert.equal((await call('DELETE', `/rounds/${id}`, undefined, who)).statusCode, 200);
+    assert.equal((await call('DELETE', `/rounds/${id}`, undefined, who)).statusCode, 404);
+    const after = await summary(who);
+    assert.deepEqual([after.totals.codingRounds, after.progress.xp], [0, xp]);
+  });
+
+  test('rounds are private and show on the dashboard', async () => {
+    const list = (await call('GET', '/rounds?limit=2', undefined, auth)).json();
+    assert.equal(list.items.length, 2);
+    const { id } = list.items[0];
+    assert.equal((await call('GET', `/rounds/${id}`, undefined, auth)).json().round.id, id);
+    const other = await signup();
+    assert.equal((await call('GET', `/rounds/${id}`, undefined, other)).statusCode, 404);
+    assert.deepEqual((await call('GET', '/rounds', undefined, other)).json().items, []);
+
+    const dash = await summary();
+    assert.equal(dash.totals.codingRounds, 5);
+    assert.equal(dash.totals.sessions, 0);
+    assert.equal(dash.totals.averageScore, null);
+    assert.equal(dash.recent.length, 5);
+    assert.deepEqual(dash.recent[0], { kind: 'coding', id, solved: 1, total: 1, durationSec: 300, createdAt: list.items[0].createdAt });
+    // Only rounds that earned XP: not the one with nothing passed, nor the one past the daily limit.
+    assert.equal(dash.activity.reduce((n, day) => n + day.sessions, 0), 3);
+  });
+});

@@ -58,7 +58,7 @@ test('GET /api/auth/me with an expired token is 401 token_expired', async () => 
 });
 
 test('protected routes require authentication', async () => {
-  const res = await app.inject({ method: 'GET', url: '/api/coding/languages' });
+  const res = await app.inject({ method: 'GET', url: '/api/coding/rounds' });
   assert.equal(res.statusCode, 401);
 });
 
