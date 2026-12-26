@@ -7,6 +7,7 @@ process.env.GROQ_API_KEY = 'test-key';
 
 const { POSTGRES_URL } = await import('../src/config/env.js');
 const { GROUP_SIZE, weekOf, joinLeague, settleOld, standings, tierOf } = await import('../src/modules/play/league.js');
+const { points } = await import('../src/modules/duels/rules.js');
 const { publicName } = await import('../src/modules/play/people.js');
 const { countNewWords } = await import('../src/modules/play/routes.js');
 const { award, transaction } = await import('../src/modules/sessions/award.js');
@@ -16,6 +17,12 @@ test('a league week starts on Monday in UTC', () => {
   assert.equal(weekOf('2026-12-27T23:59:59Z'), '2026-12-21');
   assert.equal(weekOf('2026-12-28T00:00:00Z'), '2026-12-28');
   assert.equal(weekOf('2027-01-01T10:00:00Z'), '2026-12-28');
+});
+
+test('duel points: one for each better mark, none for equal ones', () => {
+  const even = { pace: 80, pauses: 80, fillers: 80, words: 80 };
+  assert.deepEqual(points(even, even), { me: 0, them: 0 });
+  assert.deepEqual(points({ ...even, pace: 90, words: 90 }, { ...even, pauses: 90 }), { me: 2, them: 1 });
 });
 
 test('other people see a first name only', () => {
@@ -29,10 +36,11 @@ test('new words are the ones never used before, ignoring short words', () => {
   assert.equal(countNewWords(['only four here now']), 3);
 });
 
-describe('leagues and friends', { skip: !POSTGRES_URL && 'POSTGRES_URL not set', concurrency: false }, () => {
+describe('leagues, friends and duels', { skip: !POSTGRES_URL && 'POSTGRES_URL not set', concurrency: false }, () => {
   let app;
   let db;
   const made = [];
+  const realFetch = globalThis.fetch;
 
   const signup = async (name) => {
     const res = await app.inject({ method: 'POST', url: '/api/auth/signup', remoteAddress: `10.0.${made.length}.1`, payload: { email: `play-${randomUUID()}@example.com`, name, password: 'password123' } });
@@ -63,6 +71,7 @@ describe('leagues and friends', { skip: !POSTGRES_URL && 'POSTGRES_URL not set',
     db = await import('../src/config/db.js');
   });
   after(async () => {
+    globalThis.fetch = realFetch;
     await db.query('DELETE FROM users WHERE id = ANY($1)', [made]);
     await db.query('DELETE FROM leagues WHERE NOT EXISTS (SELECT 1 FROM league_members m WHERE m."leagueId" = leagues.id)');
     await app.close();
@@ -165,5 +174,98 @@ describe('leagues and friends', { skip: !POSTGRES_URL && 'POSTGRES_URL not set',
     await Promise.all([a.call('POST', '/api/friends', { code: cb }), b.call('POST', '/api/friends', { code: ca })]);
     assert.equal((await a.call('GET', '/api/friends')).json().friends.length, 1);
     assert.equal((await b.call('GET', '/api/friends')).json().friends.length, 1);
+  });
+
+  // ---- duels
+  const words = (n, make = (i) => `word${i}`) => Array.from({ length: n }, (_, i) => make(i));
+  /** Pretends to be the speech-to-text service: the recording's first bytes name the talk to return. */
+  const talks = {
+    good: words(100),
+    // Many fillers, few different words, three long gaps.
+    poor: words(100, (i) => (i % 4 === 0 ? 'um' : 'same')),
+    short: words(12),
+  };
+  const hearAs = () => {
+    globalThis.fetch = async (url, init) => {
+      const kind = (await init.body.get('file').text()).split('|')[0];
+      if (kind === 'broken') return new Response('no', { status: 500 });
+      let at = 0;
+      const list = talks[kind].map((word, i) => { at += kind === 'poor' && i % 30 === 29 ? 2.5 : 0.43; return { word, start: at, end: at + 0.3 }; });
+      return new Response(JSON.stringify({ text: talks[kind].join(' '), duration: at, words: list, segments: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+  };
+  const record = (kind) => {
+    const body = `--x\r\ncontent-disposition: form-data; name="file"; filename="a.webm"\r\ncontent-type: audio/webm\r\n\r\n${kind}|${'0'.repeat(3000)}\r\n--x--\r\n`;
+    return [body, { 'content-type': 'multipart/form-data; boundary=x' }];
+  };
+  const answer = (p, id, kind) => p.call('POST', `/api/duels/${id}/answer`, ...record(kind));
+
+  test('a whole duel: hidden question, hidden marks, one answer each, a winner', async () => {
+    hearAs();
+    const [a, b, c] = await Promise.all([player('Asha'), player('Rohan'), player('Cat')]);
+    assert.equal((await a.call('POST', '/api/duels', { friendId: b.id })).json().code, 'not_friends');
+    assert.equal((await a.call('POST', '/api/duels', { friendId: a.id })).statusCode, 403);
+    await befriend(a, b);
+    const { duel } = (await a.call('POST', '/api/duels', { friendId: b.id })).json();
+    assert.equal(duel.question, null);
+    // The other person challenging back opens the same duel.
+    assert.equal((await b.call('POST', '/api/duels', { friendId: a.id })).json().duel.id, duel.id);
+
+    assert.equal((await answer(a, duel.id, 'good')).json().code, 'not_started');
+    assert.ok((await a.call('POST', `/api/duels/${duel.id}/start`)).json().duel.question);
+    assert.equal((await b.call('GET', `/api/duels/${duel.id}`)).json().duel.question, null);
+
+    // A failed service or a few words do not use up the turn.
+    assert.equal((await answer(a, duel.id, 'broken')).json().code, 'ai_unavailable');
+    assert.equal((await answer(a, duel.id, 'short')).json().code, 'too_few_words');
+
+    const twice = await Promise.all([answer(a, duel.id, 'good'), answer(a, duel.id, 'good')]);
+    assert.deepEqual(twice.map((r) => r.statusCode).sort(), [200, 409]);
+    const { rows: [{ n }] } = await db.query('SELECT count(*)::int AS n FROM sessions WHERE "userId" = $1', [a.id]);
+    assert.equal(n, 1);
+
+    const seen = (await b.call('GET', `/api/duels/${duel.id}`)).json().duel;
+    assert.equal(seen.them.answered, true);
+    assert.equal(seen.marks.them, null);
+    assert.equal(seen.state, 'your_turn');
+    for (const [method, url] of [['GET', ''], ['POST', '/start']]) assert.equal((await c.call(method, `/api/duels/${duel.id}${url}`)).statusCode, 404);
+    assert.equal((await answer(c, duel.id, 'good')).statusCode, 404);
+
+    await b.call('POST', `/api/duels/${duel.id}/start`);
+    const end = (await answer(b, duel.id, 'poor')).json();
+    assert.equal(end.duel.state, 'done');
+    assert.ok(end.progress.xpEarned > 0);
+    assert.ok(end.duel.points.them > end.duel.points.me);
+    const mine = (await a.call('GET', `/api/duels/${duel.id}`)).json().duel;
+    assert.deepEqual(mine.points, { me: end.duel.points.them, them: end.duel.points.me });
+    // Finished, so a rematch is a new duel.
+    assert.notEqual((await a.call('POST', '/api/duels', { friendId: b.id })).json().duel.id, duel.id);
+  });
+
+  test('both finishing at the same moment still ends the duel, level when the marks are the same', async () => {
+    hearAs();
+    const [a, b] = await Promise.all([player(), player()]);
+    await befriend(a, b);
+    const { duel } = (await a.call('POST', '/api/duels', { friendId: b.id })).json();
+    await Promise.all([a, b].map((p) => p.call('POST', `/api/duels/${duel.id}/start`)));
+    await Promise.all([answer(a, duel.id, 'good'), answer(b, duel.id, 'good')]);
+    const d = (await a.call('GET', `/api/duels/${duel.id}`)).json().duel;
+    assert.equal(d.state, 'done');
+    assert.deepEqual(d.points, { me: 0, them: 0 });
+  });
+
+  test('a duel nobody finished runs out, takes no answers and does not block a new one', async () => {
+    hearAs();
+    const [a, b] = await Promise.all([player(), player()]);
+    await befriend(a, b);
+    const { duel } = (await a.call('POST', '/api/duels', { friendId: b.id })).json();
+    await a.call('POST', `/api/duels/${duel.id}/start`);
+    await db.query('UPDATE duels SET "expiresAt" = now() - interval \'1 minute\' WHERE id = $1', [duel.id]);
+    assert.equal((await a.call('GET', `/api/duels/${duel.id}`)).json().duel.state, 'expired');
+    assert.equal((await answer(a, duel.id, 'good')).json().code, 'duel_closed');
+    assert.equal((await a.call('POST', '/api/duels', { friendId: b.id })).statusCode, 201);
+    // Ending the friendship removes the open one.
+    await b.call('DELETE', `/api/friends/${a.id}`);
+    assert.deepEqual((await a.call('GET', '/api/duels')).json().duels.map((d) => d.state), ['expired']);
   });
 });
