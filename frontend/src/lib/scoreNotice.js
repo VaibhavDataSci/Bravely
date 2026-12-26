@@ -11,4 +11,4 @@ export const PART_LABELS = {
   relevance: 'Relevance',
 };
 
-export const MODE_LABELS = { general: 'Free practice', interview: 'Interview', discussion: 'Discussion', daily: 'Daily practice' };
+export const MODE_LABELS = { general: 'Free practice', interview: 'Interview', discussion: 'Discussion', daily: 'Daily practice', duel: 'Duel' };

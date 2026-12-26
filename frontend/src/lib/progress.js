@@ -6,9 +6,13 @@ export function levelFromXp(xp = 0) {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const dayKey = (date) => new Date(date).toISOString().slice(0, 10);
+/** The day as YYYY-MM-DD on this device's clock. */
+export function dayKey(date = new Date()) {
+  const d = new Date(date);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+}
 
-/** Streak to show today: one not extended yesterday or today has already ended. Days are UTC. */
+/** Streak to show today: one not extended yesterday or today has already ended. */
 export function activeStreak(streak, now = new Date()) {
   const last = streak?.lastDay;
   if (!last) return 0;
@@ -17,4 +21,4 @@ export function activeStreak(streak, now = new Date()) {
 }
 
 /** True when the user already practised today, so the streak is safe. */
-export const practisedToday = (streak, now = new Date()) => streak?.lastDay === dayKey(now);
+export const practisedToday = (streak, now = new Date()) => (streak?.lastDay ?? '') >= dayKey(now);

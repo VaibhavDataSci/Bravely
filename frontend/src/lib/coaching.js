@@ -42,3 +42,16 @@ export function markFillers(text) {
   }
   return out;
 }
+
+/** What to say next to a pace that is worth changing. A steady pace needs no remark. */
+export const PACE_WORDS = { slow: 'too slow', 'slightly slow': 'a little slow', 'slightly fast': 'a little fast', fast: 'too fast' };
+
+/** The weakest part, said as the next thing to work on. */
+export const PART_NEXT = {
+  pace: 'Your pace is the next thing to fix.',
+  fillers: 'Filler words are the next thing to fix.',
+  vocabulary: 'Word choice is the next thing to fix.',
+  pauses: 'Long pauses are the next thing to fix.',
+  structure: 'Order is the next thing to fix.',
+  relevance: 'Staying on the question is the next thing to fix.',
+};

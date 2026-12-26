@@ -22,6 +22,9 @@ export function takeProgress() {
       levelUp: p.level > before ? p.level : null,
       streakMilestone: STREAK_MILESTONES.includes(p.streak) ? p.streak : null,
       streak: p.streak,
+      level: p.level,
+      // The first practice of the day, when the streak grows.
+      streakGrew: p.streakGrew === true,
     };
   } catch {
     return null;

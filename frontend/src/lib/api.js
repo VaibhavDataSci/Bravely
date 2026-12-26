@@ -1,12 +1,13 @@
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 export class ApiError extends Error {
-  constructor(message, { status = 0, code, fields } = {}) {
+  constructor(message, { status = 0, code, fields, data } = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.fields = fields || {};
+    this.data = data;
   }
 }
 
@@ -19,14 +20,19 @@ export const getToken = () => token;
 // Called when an authenticated request comes back 401 (expired or revoked token).
 export const setUnauthorizedHandler = (handler) => { onUnauthorized = handler; };
 
-export async function api(path, { method = 'GET', body } = {}) {
+/** The person's own time zone, so "today" on the server is today on their clock. */
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export async function api(path, { method = 'GET', body, signal } = {}) {
   let res;
   try {
     // FormData (file uploads) sets its own multipart content-type with a boundary.
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     res = await fetch(`${BASE_URL}${path}`, {
       method,
+      signal,
       headers: {
+        ...(timeZone() ? { 'x-time-zone': timeZone() } : {}),
         ...(body && !isForm ? { 'content-type': 'application/json' } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
@@ -45,6 +51,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       status: res.status,
       code: data?.code,
       fields: data?.fields,
+      data,
     });
   }
   return data;

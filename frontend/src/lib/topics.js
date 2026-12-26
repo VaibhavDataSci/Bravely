@@ -1,5 +1,5 @@
-// Curated speaking prompts. "Topic of the day" rotates through them by UTC date, so everyone
-// gets the same topic on the same day.
+// Curated speaking prompts. "Topic of the day" rotates through them by date, so everyone
+// gets the same topic on the same date and it changes at their own midnight.
 export const DAILY_TOPICS = [
   { prompt: 'Describe a time you had to change your plan quickly. What happened, and what did you do?', kind: 'Story' },
   { prompt: 'Should remote work be the default for office jobs? Give your view and one strong reason.', kind: 'Opinion' },
@@ -20,6 +20,6 @@ export const DAILY_TOPICS = [
 const DAY_MS = 86400000;
 
 export function topicOfTheDay(now = new Date()) {
-  const day = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / DAY_MS);
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY_MS);
   return DAILY_TOPICS[day % DAILY_TOPICS.length];
 }

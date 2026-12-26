@@ -17,6 +17,7 @@ describe('api()', () => {
     const [, init] = spy.mock.calls[0];
     expect(init.headers.authorization).toBe('Bearer abc');
     expect(init.headers['content-type']).toBe('application/json');
+    expect(init.headers['x-time-zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
     expect(init.body).toBe('{"a":1}');
   });
 

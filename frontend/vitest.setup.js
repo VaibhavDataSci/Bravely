@@ -3,6 +3,6 @@ import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 // jsdom does not implement layout APIs that real browsers have.
-Element.prototype.scrollIntoView ??= () => {};
+if (typeof Element !== 'undefined') Element.prototype.scrollIntoView ??= () => {};
 
 afterEach(() => cleanup());
