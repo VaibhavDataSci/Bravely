@@ -9,6 +9,7 @@
     "db:up": "docker compose -f ../docker-compose.yml up -d --wait postgres",
     "db:down": "docker compose -f ../docker-compose.yml down",
     "migrate": "node src/migrate.js",
+    "reports": "node src/reports.js",
     "test": "node --test"
   },
   "keywords": [],

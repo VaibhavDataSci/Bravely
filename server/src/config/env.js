@@ -48,3 +48,5 @@ export const APP_URL = (process.env.APP_URL || CORS_ORIGINS[0] || 'http://localh
 // Optional. Any mail service that speaks SMTP. Without both, "Forgot password?" is not offered.
 export const SMTP_URL = process.env.SMTP_URL || '';
 export const MAIL_FROM = process.env.MAIL_FROM || '';
+// Optional. Gets a short email when somebody is reported.
+export const REPORTS_EMAIL = process.env.REPORTS_EMAIL || '';
