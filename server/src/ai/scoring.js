@@ -80,7 +80,10 @@ export function scoreSpeech(m, judged = {}) {
   for (const [k, w] of Object.entries(weights)) {
     if (parts[k] != null) { total += parts[k] * w; weightSum += w; }
   }
-  const score = Math.round(total / weightSum);
+  // Speaking well about something else does not answer the question: far off the question limits the total,
+  // from 25 when nothing fits. It stops mattering at about 75 relevance.
+  const limit = parts.relevance == null ? 100 : 25 + parts.relevance;
+  const score = Math.round(Math.min(total / weightSum, limit));
 
   // Uncertainty shrinks with more speech and when a model judgement is included.
   const base = m.wordCount >= 150 ? 6 : m.wordCount >= 80 ? 9 : 13;

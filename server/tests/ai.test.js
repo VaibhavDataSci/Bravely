@@ -103,3 +103,11 @@ test('words Whisper makes up from silence are not an answer, short real answers 
   assert.equal(madeUp({ duration: 1.6, text: 'Yes, I think so.', words: [{ start: 0, end: 0.5 }, { start: 0.5, end: 1.3 }], segments: [{ end: 1.3 }] }), false);
   assert.equal(madeUp({ duration: 9, text: 'one two three four five', words: [], segments: [] }), false);
 });
+
+test('a well spoken answer to a different question cannot score well', () => {
+  const timed = Array.from({ length: 120 }, (_, i) => ({ word: 'x', start: i * 0.4, end: i * 0.4 + 0.3 }));
+  const m = analyzeSpeech(words(120), { words: timed });
+  assert.equal(scoreSpeech(m, { structure: 80, relevance: 10 }).score, 35);
+  assert.equal(scoreSpeech(m, { structure: 80, relevance: 80 }).score > 60, true);
+  assert.equal(scoreSpeech(m, { structure: 80 }).score > 60, true);
+});
