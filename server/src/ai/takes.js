@@ -16,7 +16,8 @@ export function readTakes(userId, tokens) {
   if (new Set(ids).size !== ids.length) return null;
   return {
     ids,
-    transcript: takes.map((t) => t.text).join(' '),
+    // One line for each recording, so the report can show every answer under its question.
+    transcript: takes.map((t) => t.text.replace(/\s+/g, ' ').trim()).join('\n'),
     spokenSec: takes.reduce((s, t) => s + t.spokenSec, 0),
     longPauses: takes.some((t) => t.longPauses == null) ? null : takes.reduce((s, t) => s + t.longPauses, 0),
   };

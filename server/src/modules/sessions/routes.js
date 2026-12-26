@@ -1,73 +1,42 @@
 import * as db from '../../config/db.js';
-import { analyzeSpeech } from '../../ai/metrics.js';
-import { scoreSpeech } from '../../ai/scoring.js';
+import { readTakes, TAKES_SCHEMA, BAD_TAKE } from '../../ai/takes.js';
+import { transaction } from './award.js';
 import { zoneOf } from './days.js';
-import { levelFromXp, nextStreak, xpForSession, activeStreak } from './progress.js';
+import { AlreadySavedError, LIST_COLUMNS, savePractice } from './save.js';
 
-const MODES = ['general', 'interview', 'discussion', 'daily'];
-const LIST_COLUMNS = 'id, mode, topic, question, "durationSec", score, xp, degraded, "createdAt"';
+const MODES = ['general', 'interview', 'discussion', 'daily', 'duel'];
 
 export default async function sessionRoutes(fastify) {
   fastify.addHook('onRequest', fastify.authenticate);
 
-  // Saves a finished practice session. The score is recomputed here from the transcript, so the
-  // client cannot submit a made-up number. Evidence-verified model feedback is accepted as given.
+  // Saves a finished practice session from the signed takes that /api/ai/transcribe gave out, so nobody
+  // can submit made-up words, times or marks, or save the same recording twice.
   fastify.post('/', {
     schema: {
       body: {
         type: 'object',
-        required: ['transcript'],
+        required: ['takes'],
         properties: {
-          transcript: { type: 'string', minLength: 1, maxLength: 12000 },
-          mode: { type: 'string', enum: MODES },
+          takes: TAKES_SCHEMA,
+          judgement: { type: ['string', 'null'], maxLength: 20000 },
+          mode: { type: 'string', enum: ['general', 'interview', 'discussion', 'daily'] },
           topic: { type: 'string', maxLength: 120 },
-          question: { type: 'string', maxLength: 500 },
-          durationSec: { type: 'number', minimum: 0, maximum: 1800 },
-          feedback: { type: ['object', 'null'] },
+          question: { type: 'string', maxLength: 1000 },
         },
       },
     },
   }, async (request, reply) => {
-    const { transcript, mode = 'general', topic, question, durationSec, feedback = null } = request.body;
-    const zone = zoneOf(request);
-    const metrics = analyzeSpeech(transcript, { durationSec });
-    const fluency = scoreSpeech(metrics, {
-      structure: feedback?.structure,
-      relevance: question ? feedback?.relevance : null,
-      evidenceVerified: feedback?.evidenceVerified,
-    });
-    const xp = xpForSession({ score: fluency.score, durationSec });
-
-    const saved = await db.withClient(async (client) => {
-      await client.query('BEGIN');
-      try {
-        const { rows: [user] } = await client.query('SELECT streak, xp FROM users WHERE id = $1 FOR UPDATE', [request.user.id]);
-        if (!user) {
-          await client.query('ROLLBACK');
-          return null;
-        }
-        const streak = nextStreak(user.streak, undefined, zone);
-        const totalXp = user.xp + xp;
-        const { rows: [session] } = await client.query(
-          `INSERT INTO sessions ("userId", mode, topic, question, transcript, "durationSec", metrics, fluency, feedback, degraded, score, xp)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${LIST_COLUMNS}`,
-          [request.user.id, mode, topic ?? null, question ?? null, transcript, durationSec ?? null,
-            metrics, fluency, feedback, !feedback, fluency.score, xp]
-        );
-        await client.query('UPDATE users SET streak = $2, xp = $3 WHERE id = $1', [request.user.id, streak, totalXp]);
-        await client.query('COMMIT');
-        return { session, streak, xp: totalXp };
-      } catch (err) {
-        await client.query('ROLLBACK');
-        throw err;
-      }
-    });
-    if (!saved) return reply.code(401).send({ error: 'Account not found', code: 'unauthenticated' });
-
-    return reply.code(201).send({
-      session: { ...saved.session, metrics, fluency, feedback },
-      progress: { xpEarned: xp, xp: saved.xp, ...levelFromXp(saved.xp), streak: activeStreak(saved.streak, undefined, zone) },
-    });
+    const { takes, judgement, mode = 'general', topic, question } = request.body;
+    const spoken = readTakes(request.user.id, takes);
+    if (!spoken) return reply.code(400).send(BAD_TAKE);
+    try {
+      const saved = await transaction(db, (client) => savePractice(client, request.user.id, { spoken, judgement, mode, topic, question, zone: zoneOf(request) }));
+      if (!saved) return reply.code(401).send({ error: 'Account not found', code: 'unauthenticated' });
+      return reply.code(201).send(saved);
+    } catch (err) {
+      if (err instanceof AlreadySavedError) return reply.code(409).send({ error: 'This answer is already saved.', code: 'already_saved', sessionId: err.sessionId });
+      throw err;
+    }
   });
 
   // Newest first. `cursor` is the createdAt of the last item from the previous page.

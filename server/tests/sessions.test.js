@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
 
+const { signTake } = await import('../src/ai/takes.js');
+const { signReceipt, textHash } = await import('../src/ai/receipts.js');
 const { xpForSession, levelFromXp, nextStreak, activeStreak, practisedToday } = await import('../src/modules/sessions/progress.js');
 const { validZone } = await import('../src/modules/sessions/days.js');
 
@@ -76,6 +78,9 @@ const { POSTGRES_URL, CORS_ORIGINS } = await import('../src/config/env.js');
 describe('sessions API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () => {
   let app;
   let auth;
+  let userId;
+  const take = (over = {}, who = userId) => signTake(who, { text: transcript, spokenSec: 90, longPauses: 0, ...over });
+  const save = (payload, headers = auth) => app.inject({ method: 'POST', url: '/api/sessions', headers, payload });
   const email = `sessions-${randomUUID()}@example.com`;
   const transcript = Array.from({ length: 60 }, (_, i) => ['project', 'team', 'delivered', 'because', 'planned', 'result'][i % 6]).join(' ');
 
@@ -86,6 +91,7 @@ describe('sessions API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
     const res = await app.inject({ method: 'POST', url: '/api/auth/signup', payload: { email, name: 'Test', password: 'password123' } });
     assert.equal(res.statusCode, 201);
     auth = { authorization: `Bearer ${res.json().token}` };
+    userId = res.json().user.id;
   });
 
   after(async () => {
@@ -106,10 +112,7 @@ describe('sessions API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
   });
 
   test('saving a session scores it server-side, awards xp and starts a streak', async () => {
-    const res = await app.inject({
-      method: 'POST', url: '/api/sessions', headers: auth,
-      payload: { transcript, mode: 'interview', question: 'Tell me about a project', durationSec: 90 },
-    });
+    const res = await save({ takes: [take()], mode: 'interview', question: 'Tell me about a project' });
     assert.equal(res.statusCode, 201);
     const body = res.json();
     assert.ok(body.session.fluency.score > 0 && body.session.fluency.score <= 100);
@@ -150,7 +153,7 @@ describe('sessions API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
     assert.equal((await days('Europe/London')).activity.length, 2);
     assert.equal((await days('Not/AZone')).activity.length, 2);
 
-    const saved = await app.inject({ method: 'POST', url: '/api/sessions', headers: { ...headers, 'x-time-zone': 'Pacific/Kiritimati' }, payload: { transcript, durationSec: 90 } });
+    const saved = await save({ takes: [take({}, made.user.id)] }, { ...headers, 'x-time-zone': 'Pacific/Kiritimati' });
     assert.equal(saved.statusCode, 201);
     const { rows: [{ streak }] } = await db.query('SELECT streak FROM users WHERE id = $1', [made.user.id]);
     assert.deepEqual(streak, { current: 1, best: 1, lastDay: new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10), zone: 'Pacific/Kiritimati' });
@@ -170,7 +173,51 @@ describe('sessions API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
     await db.query('DELETE FROM users WHERE lower(email) = lower($1)', [`o-${email}`]);
   });
 
-  test('requires auth and a transcript', async () => {
+  test('long pauses measured in the audio survive saving, and steadiness is reported beside the score', async () => {
+    const calm = (await save({ takes: [take()] })).json().session;
+    const halting = (await save({ takes: [take({ longPauses: 2 }), take({ longPauses: 1 })] })).json().session;
+    assert.equal(calm.metrics.longPauses, 0);
+    assert.equal(halting.metrics.longPauses, 3);
+    assert.ok(halting.fluency.parts.pauses < calm.fluency.parts.pauses);
+    assert.ok(halting.fluency.steadiness < calm.fluency.steadiness);
+    assert.equal('steadiness' in halting.fluency.parts, false);
+  });
+
+  test('the same recording is saved once, even when Save is pressed twice at the same moment', async () => {
+    const before = (await app.inject({ url: '/api/auth/me', headers: auth })).json().user.xp;
+    const takes = [take()];
+    const both = await Promise.all([save({ takes }), save({ takes })]);
+    assert.deepEqual(both.map((r) => r.statusCode).sort(), [201, 409]);
+    const [won, lost] = both.sort((a, b) => a.statusCode - b.statusCode).map((r) => r.json());
+    assert.equal(lost.sessionId, won.session.id);
+    const after = (await app.inject({ url: '/api/auth/me', headers: auth })).json().user.xp;
+    assert.equal(after - before, won.progress.xpEarned);
+  });
+
+  test('made-up, edited, repeated or borrowed recordings are refused', async () => {
+    const good = take();
+    const [body, sig] = good.split('.');
+    const edited = Buffer.from(Buffer.from(body, 'base64url').toString().replace('"longPauses":0', '"longPauses":9')).toString('base64url');
+    for (const takes of [['nonsense'], [`${edited}.${sig}`], [good, good], [take({}, randomUUID())], [signReceipt('judgement', userId, { id: 'x', text: transcript })]]) {
+      assert.equal((await save({ takes })).json().code, 'bad_take');
+    }
+    assert.equal((await save({ transcript, feedback: { structure: 100 } })).statusCode, 400);
+  });
+
+  test('a judgement counts only for the words and question it was made for', async () => {
+    const feedback = { structure: 95, relevance: 95, evidenceVerified: true, tone: 'warm' };
+    const judge = (over) => signReceipt('judgement', userId, { feedback, text: textHash(transcript), question: 'Q?', ...over });
+    const kept = (await save({ takes: [take()], question: 'Q?', judgement: judge() })).json().session;
+    assert.equal(kept.degraded, false);
+    assert.equal(kept.fluency.parts.structure, 95);
+    for (const judgement of [judge({ text: textHash('other words') }), judge({ question: 'Another?' }), 'junk']) {
+      const s2 = (await save({ takes: [take()], question: 'Q?', judgement })).json().session;
+      assert.equal(s2.degraded, true);
+      assert.equal(s2.feedback, null);
+    }
+  });
+
+  test('requires auth and a recording', async () => {
     assert.equal((await app.inject({ method: 'GET', url: '/api/sessions' })).statusCode, 401);
     const bad = await app.inject({ method: 'POST', url: '/api/sessions', headers: auth, payload: {} });
     assert.equal(bad.statusCode, 400);

@@ -27,7 +27,7 @@ test('takes are joined in order, and the same one cannot count twice', () => {
   const one = signTake('u1', { text: 'First part.', spokenSec: 10, longPauses: 1 });
   const two = signTake('u1', { text: 'Second part.', spokenSec: 5, longPauses: 2 });
   const { transcript, spokenSec, longPauses } = readTakes('u1', [one, two]);
-  assert.deepEqual([transcript, spokenSec, longPauses], ['First part. Second part.', 15, 3]);
+  assert.deepEqual([transcript, spokenSec, longPauses], ['First part.\nSecond part.', 15, 3]);
   assert.equal(readTakes('u1', [one, one]), null);
   assert.equal(readTakes('u1', [one, 'nope']), null);
   // One recording without measured pauses means the total is unknown, not zero.
