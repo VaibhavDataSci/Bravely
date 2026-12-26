@@ -215,3 +215,50 @@ test('silence is refused, and a short wait for the AI service is not shown to th
   assert.equal((await send()).statusCode, 200);
   assert.equal(calls, 2);
 });
+
+test('a shortened quote still counts, a quote of the question does not', async () => {
+  const reply = (relevanceEvidence) => () => json({ choices: [{ message: { content: JSON.stringify({
+    structure: 80, structureEvidence: 'word1 word2 ... word9 word10', relevance: 80, relevanceEvidence, strengths: [], improvement: 'x',
+    star: { situation: true, task: true, action: true, result: true }, tone: 'neutral',
+  }) } }] });
+  const ask = async (quote) => {
+    mockGroq(reply(quote));
+    const res = await app.inject({ method: 'POST', url: '/api/ai/evaluate', headers: headers(), payload: { transcript: longText, question: 'Why this job?' } });
+    return res.json().feedback.evidenceVerified;
+  };
+  assert.equal(await ask('word3 word4'), true);
+  assert.equal(await ask('Why this job?'), false);
+});
+
+test('margin notes are kept only when they point at words that were said', async () => {
+  const notes = [
+    { quote: 'word3 word4 word5', mark: 'number' },
+    { quote: 'words nobody said', mark: 'proof' },
+    { quote: 'word1', mark: 'reason' },
+    { quote: 'Word8, word9', mark: 'name_it' },
+    { quote: 'word20 word21', mark: 'number' },
+    { quote: 'word30 word31', mark: 'made_up' },
+  ];
+  mockGroq(() => json({ choices: [{ message: { content: JSON.stringify({
+    structure: 80, structureEvidence: 'word1 word2', relevance: 80, relevanceEvidence: '', strengths: [], improvement: 'x', notes,
+    star: { situation: true, task: true, action: true, result: true }, tone: 'neutral',
+  }) } }] }));
+  const res = await app.inject({ method: 'POST', url: '/api/ai/evaluate', headers: headers(), payload: { transcript: longText } });
+  assert.deepEqual(res.json().feedback.notes, [
+    { quote: 'word3 word4 word5', note: 'A number people remember', good: true },
+    { quote: 'Word8, word9', note: 'Which one? Name it', good: false },
+  ]);
+});
+
+test('vague words are never praised in the margin', async () => {
+  const said = 'We had many bugs so I showed him some data and it went well in the end because Priya fixed 14 of them on Monday';
+  mockGroq(() => json({ choices: [{ message: { content: JSON.stringify({
+    structure: 50, structureEvidence: 'We had many bugs', relevance: 80, relevanceEvidence: '', strengths: [], improvement: 'x',
+    notes: [{ quote: 'We had many bugs', mark: 'example' }, { quote: 'showed him some data', mark: 'own_part' }, { quote: 'it went well', mark: 'proof' }, { quote: 'fixed 14 of them', mark: 'number' }],
+    star: { situation: true, task: true, action: true, result: true }, tone: 'neutral',
+  }) } }] }));
+  const res = await app.inject({ method: 'POST', url: '/api/ai/evaluate', headers: headers(), payload: { transcript: `${said}. ${longText}` } });
+  assert.deepEqual(res.json().feedback.notes.map((n) => [n.good, n.note]), [
+    [false, 'How much? Give a number'], [false, 'Which one? Name it'], [false, 'What happened in the end?'], [true, 'A number people remember'],
+  ]);
+});
