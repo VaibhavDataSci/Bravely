@@ -57,8 +57,8 @@ test('GET /api/auth/me with an expired token is 401 token_expired', async () => 
   assert.equal(res.json().code, 'token_expired');
 });
 
-test('protected stub routes require authentication', async () => {
-  const res = await app.inject({ method: 'POST', url: '/api/coding/start' });
+test('protected routes require authentication', async () => {
+  const res = await app.inject({ method: 'GET', url: '/api/coding/languages' });
   assert.equal(res.statusCode, 401);
 });
 

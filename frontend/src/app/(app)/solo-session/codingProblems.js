@@ -2,10 +2,10 @@
 // Each problem has: title, difficulty, description, examples, constraints,
 // hints, expected complexity, starter code, test cases, and tags.
 
-const PROBLEMS = [
+export const PROBLEMS = [
   {
     id: 'two-sum', difficulty: 'Easy', tags: ['arrays','hashmap'],
-    title: 'Two Sum',
+    title: 'Two Sum', anyOrder: true,
     description: `Given an array of integers \`nums\` and an integer \`target\`, return indices of the two numbers such that they add up to \`target\`.\n\nYou may assume that each input would have exactly one solution, and you may not use the same element twice.`,
     examples: [
       { input: 'nums = [2,7,11,15], target = 9', output: '[0,1]', explanation: 'nums[0] + nums[1] == 9' },
@@ -14,7 +14,7 @@ const PROBLEMS = [
     constraints: ['2 <= nums.length <= 10⁴', '-10⁹ <= nums[i] <= 10⁹', 'Only one valid answer exists.'],
     hints: ['Try using a hash map to store seen values.', 'For each number, check if target - num exists in the map.'],
     expectedComplexity: { time: 'O(n)', space: 'O(n)' },
-    starterCode: { javascript: 'function twoSum(nums, target) {\n  // your code here\n}', python: 'def two_sum(nums, target):\n    # your code here\n    pass' },
+    starterCode: { java: 'class Solution {\n    public int[] twoSum(int[] nums, int target) {\n        // your code here\n    }\n}', cpp: 'class Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        // your code here\n    }\n};', javascript: 'function twoSum(nums, target) {\n  // your code here\n}', python: 'def two_sum(nums, target):\n    # your code here\n    pass' },
     testCases: [
       { input: '[2,7,11,15], 9', expected: '[0,1]' },
       { input: '[3,2,4], 6', expected: '[1,2]' },
@@ -33,7 +33,7 @@ const PROBLEMS = [
     constraints: ['1 <= s.length <= 10⁴', 's consists of parentheses only.'],
     hints: ['Use a stack to track opening brackets.', 'When you encounter a closing bracket, check if the top of stack matches.'],
     expectedComplexity: { time: 'O(n)', space: 'O(n)' },
-    starterCode: { javascript: 'function isValid(s) {\n  // your code here\n}', python: 'def is_valid(s):\n    # your code here\n    pass' },
+    starterCode: { java: 'class Solution {\n    public boolean isValid(String s) {\n        // your code here\n    }\n}', cpp: 'class Solution {\npublic:\n    bool isValid(string s) {\n        // your code here\n    }\n};', javascript: 'function isValid(s) {\n  // your code here\n}', python: 'def is_valid(s):\n    # your code here\n    pass' },
     testCases: [
       { input: '"()"', expected: 'true' },
       { input: '"()[]{}"', expected: 'true' },
@@ -52,7 +52,7 @@ const PROBLEMS = [
     constraints: ['1 <= nums.length <= 10⁵', '-10⁴ <= nums[i] <= 10⁴'],
     hints: ["Think about Kadane's algorithm.", 'At each position, decide: extend the current subarray or start a new one?'],
     expectedComplexity: { time: 'O(n)', space: 'O(1)' },
-    starterCode: { javascript: 'function maxSubArray(nums) {\n  // your code here\n}', python: 'def max_sub_array(nums):\n    # your code here\n    pass' },
+    starterCode: { java: 'class Solution {\n    public int maxSubArray(int[] nums) {\n        // your code here\n    }\n}', cpp: 'class Solution {\npublic:\n    int maxSubArray(vector<int>& nums) {\n        // your code here\n    }\n};', javascript: 'function maxSubArray(nums) {\n  // your code here\n}', python: 'def max_sub_array(nums):\n    # your code here\n    pass' },
     testCases: [
       { input: '[-2,1,-3,4,-1,2,1,-5,4]', expected: '6' },
       { input: '[1]', expected: '1' },
@@ -69,10 +69,10 @@ const PROBLEMS = [
     constraints: ['1 <= capacity <= 3000', '0 <= key <= 10⁴', '0 <= value <= 10⁵', 'At most 2 * 10⁵ calls to get and put.'],
     hints: ['Combine a hash map with a doubly-linked list.', 'The hash map gives O(1) lookup, the linked list gives O(1) eviction.'],
     expectedComplexity: { time: 'O(1) per operation', space: 'O(capacity)' },
-    starterCode: { javascript: 'class LRUCache {\n  constructor(capacity) {\n    // your code here\n  }\n  get(key) {\n    // your code here\n  }\n  put(key, value) {\n    // your code here\n  }\n}', python: 'class LRUCache:\n    def __init__(self, capacity):\n        # your code here\n        pass\n    def get(self, key):\n        # your code here\n        pass\n    def put(self, key, value):\n        # your code here\n        pass' },
+    starterCode: { java: 'class LRUCache {\n    public LRUCache(int capacity) {\n        // your code here\n    }\n    public int get(int key) {\n        // your code here\n    }\n    public void put(int key, int value) {\n        // your code here\n    }\n}', cpp: 'class LRUCache {\npublic:\n    LRUCache(int capacity) {\n        // your code here\n    }\n    int get(int key) {\n        // your code here\n    }\n    void put(int key, int value) {\n        // your code here\n    }\n};', javascript: 'class LRUCache {\n  constructor(capacity) {\n    // your code here\n  }\n  get(key) {\n    // your code here\n  }\n  put(key, value) {\n    // your code here\n  }\n}', python: 'class LRUCache:\n    def __init__(self, capacity):\n        # your code here\n        pass\n    def get(self, key):\n        # your code here\n        pass\n    def put(self, key, value):\n        # your code here\n        pass' },
     testCases: [
       { input: 'LRUCache(2); put(1,1); put(2,2); get(1)', expected: '1' },
-      { input: 'LRUCache(2); put(1,1); put(2,2); put(3,3); get(2)', expected: '-1' },
+      { input: 'LRUCache(2); put(1,1); put(2,2); get(1); put(3,3); get(2)', expected: '-1' },
     ],
   },
   {
@@ -85,7 +85,7 @@ const PROBLEMS = [
     constraints: ['1 <= intervals.length <= 10⁴', 'intervals[i].length == 2'],
     hints: ['Sort intervals by start time.', 'Iterate and merge if the current interval overlaps with the previous.'],
     expectedComplexity: { time: 'O(n log n)', space: 'O(n)' },
-    starterCode: { javascript: 'function merge(intervals) {\n  // your code here\n}', python: 'def merge(intervals):\n    # your code here\n    pass' },
+    starterCode: { java: 'class Solution {\n    public int[][] merge(int[][] intervals) {\n        // your code here\n    }\n}', cpp: 'class Solution {\npublic:\n    vector<vector<int>> merge(vector<vector<int>>& intervals) {\n        // your code here\n    }\n};', javascript: 'function merge(intervals) {\n  // your code here\n}', python: 'def merge(intervals):\n    # your code here\n    pass' },
     testCases: [
       { input: '[[1,3],[2,6],[8,10],[15,18]]', expected: '[[1,6],[8,10],[15,18]]' },
       { input: '[[1,4],[4,5]]', expected: '[[1,5]]' },
@@ -102,7 +102,7 @@ const PROBLEMS = [
     constraints: ['0 <= s.length <= 5 * 10⁴', 's consists of English letters, digits, symbols and spaces.'],
     hints: ['Use a sliding window with two pointers.', 'Use a set or map to track characters in the current window.'],
     expectedComplexity: { time: 'O(n)', space: 'O(min(m, n))' },
-    starterCode: { javascript: 'function lengthOfLongestSubstring(s) {\n  // your code here\n}', python: 'def length_of_longest_substring(s):\n    # your code here\n    pass' },
+    starterCode: { java: 'class Solution {\n    public int lengthOfLongestSubstring(String s) {\n        // your code here\n    }\n}', cpp: 'class Solution {\npublic:\n    int lengthOfLongestSubstring(string s) {\n        // your code here\n    }\n};', javascript: 'function lengthOfLongestSubstring(s) {\n  // your code here\n}', python: 'def length_of_longest_substring(s):\n    # your code here\n    pass' },
     testCases: [
       { input: '"abcabcbb"', expected: '3' },
       { input: '"bbbbb"', expected: '1' },
@@ -120,7 +120,7 @@ const PROBLEMS = [
     constraints: ['1 <= n <= 10⁵', '0 <= edges.length <= 5 * 10⁴'],
     hints: ['Use DFS with three coloring states: white, gray, black.', 'If you encounter a gray node during DFS, a cycle exists.'],
     expectedComplexity: { time: 'O(V + E)', space: 'O(V)' },
-    starterCode: { javascript: 'function hasCycle(n, edges) {\n  // your code here\n}', python: 'def has_cycle(n, edges):\n    # your code here\n    pass' },
+    starterCode: { java: 'class Solution {\n    public boolean hasCycle(int n, int[][] edges) {\n        // your code here\n    }\n}', cpp: 'class Solution {\npublic:\n    bool hasCycle(int n, vector<vector<int>>& edges) {\n        // your code here\n    }\n};', javascript: 'function hasCycle(n, edges) {\n  // your code here\n}', python: 'def has_cycle(n, edges):\n    # your code here\n    pass' },
     testCases: [
       { input: '4, [[0,1],[1,2],[2,3]]', expected: 'false' },
       { input: '4, [[0,1],[1,2],[2,0]]', expected: 'true' },
@@ -137,7 +137,7 @@ const PROBLEMS = [
     constraints: ['1 <= s.length, t.length <= 10⁵', 's and t consist of uppercase and lowercase English letters.'],
     hints: ['Use a sliding window with character frequency counts.', 'Expand the window until all characters are included, then contract from the left.'],
     expectedComplexity: { time: 'O(|s| + |t|)', space: 'O(|s| + |t|)' },
-    starterCode: { javascript: 'function minWindow(s, t) {\n  // your code here\n}', python: 'def min_window(s, t):\n    # your code here\n    pass' },
+    starterCode: { java: 'class Solution {\n    public String minWindow(String s, String t) {\n        // your code here\n    }\n}', cpp: 'class Solution {\npublic:\n    string minWindow(string s, string t) {\n        // your code here\n    }\n};', javascript: 'function minWindow(s, t) {\n  // your code here\n}', python: 'def min_window(s, t):\n    # your code here\n    pass' },
     testCases: [
       { input: '"ADOBECODEBANC", "ABC"', expected: '"BANC"' },
       { input: '"a", "a"', expected: '"a"' },

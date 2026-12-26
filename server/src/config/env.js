@@ -37,6 +37,10 @@ export const GROQ_STT_PROMPT = process.env.GROQ_STT_PROMPT || '';
 // Optional. Turns on "Continue with Google". From console.cloud.google.com: an OAuth client ID of type Web.
 export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 
+// Optional. A Piston-compatible sandbox that runs Java and C++, for example http://127.0.0.1:2000/api/v2.
+// User code never runs inside this server.
+export const CODE_RUNNER_URL = (process.env.CODE_RUNNER_URL || '').replace(/\/$/, '');
+
 export const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:3000')
   .split(',')
   .map((origin) => origin.trim())
