@@ -9,12 +9,18 @@ import { signReceipt, textHash } from '../../ai/receipts.js';
 import * as db from '../../config/db.js';
 import { POSTGRES_URL } from '../../config/env.js';
 import { resumeSummary } from '../profile/resume.js';
+import { AI_SPENT, spendAi } from '../auth/account.js';
 
 // Shown next to every score. Keep in sync with the notice in the app.
 export const SCORE_NOTICE = 'Scores are practice feedback from automated speech-to-text and an AI model. Transcription is less accurate for some accents, speech differences and noisy audio, filler words are often undercounted, and the AI can mis-score. Use scores to track your own progress. This is not a clinical, exam or hiring assessment.';
 
 export default async function (fastify) {
   fastify.addHook('onRequest', fastify.authenticate);
+
+  fastify.addHook('preHandler', async (request, reply) => {
+    if (request.method === 'POST' && fastify.hasAccounts && aiConfigured() && !(await spendAi(request.user.id))) return reply.code(429).send(AI_SPENT);
+    return undefined;
+  });
 
   fastify.get('/status', async () => ({ configured: aiConfigured() }));
 
@@ -39,7 +45,7 @@ export default async function (fastify) {
         properties: {
           transcript: { type: 'string', minLength: 1, maxLength: 12000 },
           takes: TAKES_SCHEMA,
-          question: { type: 'string', maxLength: 500 },
+          question: { type: 'string', maxLength: 1000 },
           mode: { type: 'string', enum: ['general', 'interview', 'discussion', 'daily'] },
           durationSec: { type: 'number', minimum: 0, maximum: 1800 },
         },

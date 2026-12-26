@@ -6,7 +6,7 @@ process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
 let app;
 before(async () => {
   const { default: buildApp } = await import('../src/app.js');
-  app = await buildApp({ logger: false });
+  app = await buildApp({ logger: false, checkAccounts: false });
   await app.ready();
 });
 after(async () => { await app.close(); });

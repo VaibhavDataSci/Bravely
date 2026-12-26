@@ -57,6 +57,12 @@ describe('settings API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
 
     const ok = await app.inject({ method: 'POST', url: '/api/settings/password', headers: auth, payload: { currentPassword: 'password123', newPassword: 'newpassword1' } });
     assert.equal(ok.statusCode, 200);
+    // The old sign-in stops working once the second it was made in has passed. This device carries on with the new one.
+    await new Promise((done) => setTimeout(done, 1100));
+    const later = await app.inject({ method: 'POST', url: '/api/settings/sign-out-others', headers: { authorization: `Bearer ${ok.json().token}` } });
+    assert.equal(later.statusCode, 200);
+    assert.equal((await app.inject({ url: '/api/auth/me', headers: auth })).statusCode, 401);
+    auth = { authorization: `Bearer ${later.json().token}` };
     const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: 'newpassword1' } });
     assert.equal(login.statusCode, 200);
   });

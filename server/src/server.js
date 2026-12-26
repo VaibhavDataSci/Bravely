@@ -2,7 +2,8 @@ import { Server } from 'socket.io';
 import buildApp from './app.js';
 import registerSocketHandlers, { authenticateSocket } from './socket/index.js';
 import { closePool } from './config/db.js';
-import { PORT, CORS_ORIGINS } from './config/env.js';
+import { stillSignedIn } from './modules/auth/account.js';
+import { PORT, CORS_ORIGINS, POSTGRES_URL } from './config/env.js';
 
 async function start() {
   const app = await buildApp();
@@ -10,8 +11,13 @@ async function start() {
 
   const io = new Server(app.server, {
     cors: { origin: CORS_ORIGINS, methods: ['GET', 'POST'] },
+    maxHttpBufferSize: 1e5, // signalling messages are a few KB
   });
-  io.use(authenticateSocket((token) => app.jwt.verify(token)));
+  io.use(authenticateSocket(async (token) => {
+    const user = app.jwt.verify(token);
+    if (POSTGRES_URL && !(await stillSignedIn(user))) throw new Error('signed out');
+    return user;
+  }));
   registerSocketHandlers(io);
 
   await app.listen({ port: PORT, host: '0.0.0.0' });

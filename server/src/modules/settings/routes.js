@@ -155,9 +155,32 @@ export default async function settingsRoutes(fastify) {
     if (!(await proven(request, reply, currentPassword, 'currentPassword'))) return reply;
 
     const hash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    // Whoever knew the old password is signed out everywhere; this device gets a new sign-in.
+    // This server's clock is used because it also dates the token.
     const { rows: [user] } = await db.query(
-      `UPDATE users SET "passwordHash" = $2 WHERE id = $1 RETURNING ${PUBLIC_COLUMNS}`, [request.user.id, hash]);
+      `UPDATE users SET "passwordHash" = $2, "signedOutAt" = $3 WHERE id = $1 RETURNING ${PUBLIC_COLUMNS}`, [request.user.id, hash, new Date()]);
     return { ok: true, token: issueToken(fastify, user), user };
+  });
+
+  fastify.post('/sign-out-others', sensitive, async (request) => {
+    const { rows: [user] } = await db.query(`UPDATE users SET "signedOutAt" = $2 WHERE id = $1 RETURNING ${PUBLIC_COLUMNS}`, [request.user.id, new Date()]);
+    return { token: issueToken(fastify, user), user };
+  });
+
+  // The person's own account, answers, scores and resume. Friends, duels and blocks involve other people, so they stay out.
+  fastify.get('/export', sensitive, async (request, reply) => {
+    const id = [request.user.id];
+    const [account, sessions, rounds, resume, xp] = await Promise.all([
+      db.query('SELECT email, name, role, preferences, streak, xp, buddy, "friendCode", "createdAt" FROM users WHERE id = $1', id),
+      db.query('SELECT mode, topic, question, transcript, "durationSec", metrics, fluency, feedback, score, xp, "createdAt" FROM sessions WHERE "userId" = $1 ORDER BY "createdAt"', id),
+      db.query('SELECT problems, solved, total, "durationSec", xp, "createdAt" FROM coding_rounds WHERE "userId" = $1 ORDER BY "createdAt"', id),
+      db.query('SELECT filename, text, skills, "updatedAt" FROM resumes WHERE "userId" = $1', id),
+      db.query('SELECT amount, source, "createdAt" FROM xp_events WHERE "userId" = $1 ORDER BY id', id),
+    ]);
+    return reply.header('cache-control', 'no-store').send({
+      exportedAt: new Date().toISOString(),
+      account: account.rows[0], sessions: sessions.rows, codingRounds: rounds.rows, resume: resume.rows[0] ?? null, xp: xp.rows,
+    });
   });
 
   // Permanently removes the account; sessions go with it through ON DELETE CASCADE.

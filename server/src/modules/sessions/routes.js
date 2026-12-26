@@ -75,4 +75,13 @@ export default async function sessionRoutes(fastify) {
     if (!session) return reply.code(404).send({ error: 'Session not found', code: 'not_found' });
     return { session };
   });
+
+  // Takes the words and the marks away for good. XP and the streak were earned, so they stay.
+  fastify.delete('/:id', {
+    schema: { params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } },
+  }, async (request, reply) => {
+    const { rowCount } = await db.query('DELETE FROM sessions WHERE id = $1 AND "userId" = $2', [request.params.id, request.user.id]);
+    if (!rowCount) return reply.code(404).send({ error: 'Session not found', code: 'not_found' });
+    return { ok: true };
+  });
 }

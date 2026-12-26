@@ -3,11 +3,11 @@
 const ROOM_ID = /^[\w-]{1,64}$/;
 export const MAX_ROOM_SIZE = 8;
 
-/** Socket.IO middleware. `verify` throws when the token is missing, invalid or expired. */
+/** Socket.IO middleware. `verify` may be async. It throws when the token is missing, invalid or expired. */
 export function authenticateSocket(verify) {
-  return (socket, next) => {
+  return async (socket, next) => {
     try {
-      socket.data.user = verify(socket.handshake.auth?.token);
+      socket.data.user = await verify(socket.handshake.auth?.token);
       next();
     } catch {
       next(new Error('unauthorized'));

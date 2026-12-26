@@ -92,7 +92,7 @@ describe('resume API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () => 
   before(async () => {
     const { default: buildApp } = await import('../src/app.js');
     db = await import('../src/config/db.js');
-    app = await buildApp({ logger: false });
+    app = await buildApp({ logger: false, checkAccounts: false });
     await app.ready();
     for (const who of ['owner', 'other']) {
       const res = await call('POST', '/api/auth/signup', null, { payload: { email: `r-${who}-${run}@example.com`, name: who === 'owner' ? 'Meera Iyer' : 'Other', password: 'password123' } });

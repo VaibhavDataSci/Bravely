@@ -21,7 +21,7 @@ const json = (body, status = 200, headers = {}) =>
 
 before(async () => {
   const { default: buildApp } = await import('../src/app.js');
-  app = await buildApp({ logger: false });
+  app = await buildApp({ logger: false, checkAccounts: false });
   await app.ready();
   token = app.jwt.sign({ id: 'u1', role: 'user', email: 'a@b.co' });
 });
@@ -200,7 +200,7 @@ test('the coding interviewer sees the code and is told not to solve it', async (
 test('a failing AI service leaves its reason in the server log, never in the answer', async () => {
   const lines = [];
   const { default: buildApp } = await import('../src/app.js');
-  const logged = await buildApp({ logger: { level: 'warn', stream: { write: (line) => lines.push(JSON.parse(line)) } } });
+  const logged = await buildApp({ checkAccounts: false, logger: { level: 'warn', stream: { write: (line) => lines.push(JSON.parse(line)) } } });
   mockGroq(() => new Response('invalid api key', { status: 401 }));
   const ask = (url, payload) => logged.inject({ method: 'POST', url, headers: headers(), payload });
   const next = await ask('/api/ai/next', { mode: 'call', name: 'Arjun', history: [] });
@@ -209,6 +209,20 @@ test('a failing AI service leaves its reason in the server log, never in the ans
   assert.deepEqual(lines.map((l) => l.detail), ['invalid api key', 'invalid api key']);
   assert.equal(next.body.includes('api key') || judged.body.includes('api key'), false);
   assert.equal(judged.json().feedback, null);
+});
+
+test('a shortened quote still counts, a quote of the question does not', async () => {
+  const reply = (relevanceEvidence) => () => json({ choices: [{ message: { content: JSON.stringify({
+    structure: 80, structureEvidence: 'word1 word2 ... word9 word10', relevance: 80, relevanceEvidence, strengths: [], improvement: 'x',
+    star: { situation: true, task: true, action: true, result: true }, tone: 'neutral',
+  }) } }] });
+  const ask = async (quote) => {
+    mockGroq(reply(quote));
+    const res = await app.inject({ method: 'POST', url: '/api/ai/evaluate', headers: headers(), payload: { transcript: longText, question: 'Why this job?' } });
+    return res.json().feedback.evidenceVerified;
+  };
+  assert.equal(await ask('word3 word4'), true);
+  assert.equal(await ask('Why this job?'), false);
 });
 
 test('silence is refused, and a short wait for the AI service is not shown to the person', async () => {
@@ -225,20 +239,6 @@ test('silence is refused, and a short wait for the AI service is not shown to th
   mockGroq(() => { calls += 1; return calls === 1 ? new Response('busy', { status: 429, headers: { 'retry-after': '1' } }) : json({ text: 'one two three four five', duration: 3, segments: [], words: [] }); });
   assert.equal((await send()).statusCode, 200);
   assert.equal(calls, 2);
-});
-
-test('a shortened quote still counts, a quote of the question does not', async () => {
-  const reply = (relevanceEvidence) => () => json({ choices: [{ message: { content: JSON.stringify({
-    structure: 80, structureEvidence: 'word1 word2 ... word9 word10', relevance: 80, relevanceEvidence, strengths: [], improvement: 'x',
-    star: { situation: true, task: true, action: true, result: true }, tone: 'neutral',
-  }) } }] });
-  const ask = async (quote) => {
-    mockGroq(reply(quote));
-    const res = await app.inject({ method: 'POST', url: '/api/ai/evaluate', headers: headers(), payload: { transcript: longText, question: 'Why this job?' } });
-    return res.json().feedback.evidenceVerified;
-  };
-  assert.equal(await ask('word3 word4'), true);
-  assert.equal(await ask('Why this job?'), false);
 });
 
 test('margin notes are kept only when they point at words that were said', async () => {

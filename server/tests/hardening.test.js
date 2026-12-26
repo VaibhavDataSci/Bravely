@@ -11,7 +11,7 @@ let token;
 
 before(async () => {
   const { default: buildApp } = await import('../src/app.js');
-  app = await buildApp({ logger: false });
+  app = await buildApp({ logger: false, checkAccounts: false });
   app.get('/boom', async () => { throw new Error('database password is hunter2'); });
   await app.ready();
   token = app.jwt.sign({ id: 'u1', role: 'user', email: 'a@b.co' });
@@ -113,4 +113,11 @@ test('invalid room ids are rejected', async () => {
   assert.equal(await err, 'invalid_room');
   a.close();
   await close();
+});
+
+test('a connection is refused when the account check fails later', async () => {
+  const { authenticateSocket } = await import('../src/socket/index.js');
+  const enter = (verify) => new Promise((done) => { authenticateSocket(verify)({ data: {}, handshake: { auth: { token: 't' } } }, done); });
+  assert.equal((await enter(async () => { throw new Error('signed out'); })).message, 'unauthorized');
+  assert.equal(await enter(async () => ({ id: 'u1' })), undefined);
 });

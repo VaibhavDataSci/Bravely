@@ -7,6 +7,7 @@ import multipart from '@fastify/multipart';
 import { randomUUID } from 'node:crypto';
 import { JWT_SECRET, CORS_ORIGINS, LOG_LEVEL, TRUST_PROXY, NODE_ENV, POSTGRES_URL } from './config/env.js';
 import { query } from './config/db.js';
+import { stillSignedIn } from './modules/auth/account.js';
 
 import authRoutes from './modules/auth/routes.js';
 import profileRoutes from './modules/profile/routes.js';
@@ -48,7 +49,13 @@ export default async function buildApp(options = {}) {
         requestId: request.id,
       });
     }
-    const code = err.validation ? 'validation_error' : status === 429 ? 'rate_limited' : err.code || 'bad_request';
+    // What the validator writes ("params/id must match format") is for developers, so it goes in `detail`.
+    if (err.validation) {
+      return err.validationContext === 'params'
+        ? reply.code(404).send({ error: "We couldn't find that. The link may be old.", code: 'not_found', detail: err.message })
+        : reply.code(status).send({ error: 'Something here is not filled in right. Check it and try again.', code: 'validation_error', detail: err.message });
+    }
+    const code = status === 429 ? 'rate_limited' : err.code || 'bad_request';
     return reply.code(status).send({ error: err.message, code });
   });
   app.setNotFoundHandler((request, reply) => reply.code(404).send({ error: 'Not found', code: 'not_found' }));
@@ -72,6 +79,8 @@ export default async function buildApp(options = {}) {
 
   // Routes opt in with { onRequest: [fastify.authenticate] }. The frontend logs the
   // user out on any 401 and shows a session-expired message for code "token_expired".
+  // False without a database, and in tests that sign tokens for made-up people.
+  app.decorate('hasAccounts', Boolean(POSTGRES_URL) && options.checkAccounts !== false);
   app.decorate('authenticate', async (request, reply) => {
     try {
       await request.jwtVerify();
@@ -81,6 +90,9 @@ export default async function buildApp(options = {}) {
         error: expired ? 'Your session has expired. Please sign in again.' : 'Authentication required',
         code: expired ? 'token_expired' : 'unauthenticated',
       });
+    }
+    if (app.hasAccounts && !(await stillSignedIn(request.user))) {
+      return reply.code(401).send({ error: 'You have been signed out. Please sign in again.', code: 'token_expired' });
     }
   });
 

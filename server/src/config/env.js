@@ -25,6 +25,8 @@ export const POSTGRES_URL = process.env.POSTGRES_URL;
 // Optional. Without a key the /api/ai routes report that AI is not configured.
 // Model IDs are checked against console.groq.com/docs/models; the Llama 3.x models were shut down.
 export const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
+// AI requests one account may make in a day. A full interview uses about ten, so this only stops misuse.
+export const AI_DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT) || 400;
 export const GROQ_CHAT_MODEL = process.env.GROQ_CHAT_MODEL || 'openai/gpt-oss-20b';
 export const GROQ_EVAL_MODEL = process.env.GROQ_EVAL_MODEL || 'openai/gpt-oss-120b';
 export const GROQ_STT_MODEL = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
