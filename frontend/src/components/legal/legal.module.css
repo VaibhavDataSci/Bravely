@@ -1,0 +1,53 @@
+/* The app shell locks html/body scrolling, so these pages scroll inside themselves. */
+.page { position: fixed; inset: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-padding-top: 24px; background: var(--bv-lines) 100% 0 / max(100%, 1100px) auto no-repeat, var(--bv-s0); color: var(--bv-t1); }
+.top { display: flex; align-items: center; width: 100%; max-width: 1360px; margin: 0 auto; padding: 22px var(--side); }
+.page { --side: clamp(20px, 5vw, 88px); }
+.brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 18px; font-weight: 600; color: inherit; text-decoration: none; }
+.brand img { object-fit: contain; }
+
+.main { flex: 1 0 auto; width: 100%; max-width: 1360px; margin: 0 auto; padding: 0 var(--side) clamp(48px, 7vw, 96px); }
+.head { padding: clamp(20px, 4vw, 56px) 0 clamp(28px, 3.6vw, 48px); }
+.head h1 { font-size: clamp(46px, 6.4vw, 92px); font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+.head p { max-width: 30em; margin-top: 16px; font-size: clamp(18px, 1.5vw, 22px); line-height: 1.45; color: var(--bv-t2); text-wrap: pretty; }
+
+.sheet { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: clamp(32px, 5vw, 88px); padding: clamp(28px, 4vw, 60px); border-radius: 6px; background: var(--bv-s2); box-shadow: var(--bv-paper-shadow); }
+.sheet[data-short="true"] { display: block; max-width: 860px; }
+.toc ul { position: sticky; top: 28px; list-style: none; }
+.toc a { display: flex; align-items: center; min-height: 36px; font-size: 16px; color: var(--bv-t2); text-decoration: none; text-underline-offset: 4px; }
+.toc a:hover { color: var(--bv-t1); text-decoration: underline; }
+
+.text { max-width: 46em; font-size: 17px; line-height: 1.6; }
+.text section { padding-top: 40px; }
+.text > section:first-child { padding-top: 0; }
+.text h2 { font-size: 25px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+.text p, .text ul { margin-top: 12px; text-wrap: pretty; }
+.text ul { padding-left: 20px; list-style: disc; }
+.text li + li { margin-top: 6px; }
+.text a { color: var(--bv-brand); font-weight: 600; text-underline-offset: 3px; }
+.changed { margin-top: 40px !important; padding-top: 18px; border-top: 1px solid var(--bv-border); font-size: 15px; color: var(--bv-t2); }
+
+/* The short answer first: what, who sees it, how long. */
+.glance { width: 100%; border-collapse: collapse; font-size: 17px; line-height: 1.45; }
+.glance th, .glance td { padding: 16px 20px 16px 0; border-bottom: 1px solid var(--bv-border); text-align: left; vertical-align: top; }
+.glance thead th { padding-top: 0; font-size: 15px; font-weight: 500; color: var(--bv-t2); }
+.glance tbody th { width: 25%; font-size: 19px; font-weight: 600; line-height: 1.35; }
+.glance td:last-child { width: 32%; padding-right: 0; }
+
+.footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 32px; flex: none; padding: 20px clamp(20px, 4.45vw, 88px); border-top: 1px solid var(--bv-border); background: var(--bv-s0); font-size: 16px; color: var(--bv-t2); }
+.footer span { font-weight: 600; color: var(--bv-t1); }
+.footer nav { display: flex; gap: 28px; }
+.footer a { display: flex; align-items: center; min-height: 44px; color: var(--bv-t2); text-decoration: none; text-underline-offset: 5px; }
+.footer a:hover { color: var(--bv-t1); text-decoration: underline; }
+
+@media (max-width: 900px) { .sheet { display: block; } .toc { display: none; } }
+@media (max-width: 600px) {
+  .top { padding-block: 10px; }
+  .main { padding-inline: 12px; } .head { padding-inline: 8px; } .top { padding-inline: 20px; }
+  .sheet { padding: 28px 20px 32px; }
+  .glance thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .glance tbody, .glance tr, .glance tbody th, .glance td { display: block; width: auto !important; }
+  .glance tr { padding: 16px 0; border-bottom: 1px solid var(--bv-border); } .glance tr:first-child { padding-top: 0; }
+  .glance tbody th, .glance td { padding: 0; border: 0; } .glance td { margin-top: 6px; }
+  .glance td:last-child { color: var(--bv-t2); }
+}
+@media print { .page { position: static; } .top, .toc, .footer { display: none; } }
