@@ -1,21 +1,27 @@
 "use client";
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { AppShell, FullScreenMessage } from '@/components/layout/AppShell';
 import { navFor, sectionOf } from '@/components/layout/navConfig';
 import { NeonButton } from '@/components/shared';
 import { useAuth } from '@/contexts/AuthContext';
 
-// Live interview, coding and video rooms run fullscreen without application navigation.
-const IMMERSIVE_SECTIONS = ['solo-session', 'mock-room', 'group-room', 'coding'];
+// Live interviews and video rooms run fullscreen without application navigation.
+const IMMERSIVE_SECTIONS = ['solo-session', 'mock-room', 'group-room'];
 
 export default function AppLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const { status, retry } = useAuth();
+  const wasSignedIn = useRef(false);
 
   useEffect(() => {
-    if (status === 'unauthenticated') router.replace('/auth');
+    if (status === 'authenticated') wasSignedIn.current = true;
+    if (status !== 'unauthenticated') return;
+    // Someone arriving on an invite link gets back to it after signing in. After signing out there is nowhere to
+    // return to: the next person on this browser may be someone else.
+    const here = window.location.pathname + window.location.search;
+    router.replace(wasSignedIn.current || here === '/dashboard' ? '/auth' : `/auth?next=${encodeURIComponent(here)}`);
   }, [status, router]);
 
   if (status === 'loading') {
