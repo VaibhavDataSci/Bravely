@@ -9,7 +9,7 @@ import React, { useEffect, useRef } from 'react';
 const AMPLITUDE = { idle: 0.025, speaking: 0.06, listening: 0.035, thinking: 0.03 };
 const TAU = Math.PI * 2;
 
-// Canvas gradients need plain colours, so hex tokens are converted here (CSS color-mix() would throw).
+// The canvas needs plain colours, so hex tokens are converted here (CSS color-mix() would throw).
 function rgba(hex, alpha) {
   const h = hex.replace('#', '');
   const full = h.length === 3 ? h.split('').map((x) => x + x).join('') : h;
@@ -21,7 +21,7 @@ function rgba(hex, alpha) {
 function readColours(el) {
   const s = getComputedStyle(el);
   const v = (name, fallback) => s.getPropertyValue(name).trim() || fallback;
-  return { brand: v('--bv-brand', '#34C08B'), hover: v('--bv-brand-hover', '#4FD3A0'), solid: v('--bv-brand-solid', '#1F7A57') };
+  return { brand: v('--bv-brand', '#34C08B') };
 }
 
 export function InterviewerOrb({ state = 'idle', level = 0, size = 280, label }) {
@@ -45,7 +45,6 @@ export function InterviewerOrb({ state = 'idle', level = 0, size = 280, label })
 
     let raf = 0;
     let amp = AMPLITUDE.idle;
-    let glow = 0.4;
     const c = size / 2;
     const R = size * 0.3;
 
@@ -56,17 +55,8 @@ export function InterviewerOrb({ state = 'idle', level = 0, size = 280, label })
       const speakingPulse = st === 'speaking' ? (Math.sin(t * 6.3) * 0.5 + 0.5) * (Math.sin(t * 2.1) * 0.5 + 0.5) : 0;
       const targetAmp = AMPLITUDE[st] + (st === 'listening' ? lv * 0.16 : 0) + speakingPulse * 0.07;
       amp += (targetAmp - amp) * 0.12;
-      const targetGlow = st === 'listening' ? 0.45 + lv * 0.5 : st === 'speaking' ? 0.55 + speakingPulse * 0.3 : st === 'thinking' ? 0.5 : 0.35;
-      glow += (targetGlow - glow) * 0.08;
 
       ctx.clearRect(0, 0, size, size);
-
-      // Soft outer glow.
-      const halo = ctx.createRadialGradient(c, c, R * 0.6, c, c, c);
-      halo.addColorStop(0, rgba(colours.brand, glow * 0.45));
-      halo.addColorStop(1, rgba(colours.brand, 0));
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, size, size);
 
       // Organic blob: a circle bent by three slow sine waves.
       ctx.beginPath();
@@ -80,24 +70,8 @@ export function InterviewerOrb({ state = 'idle', level = 0, size = 280, label })
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      const body = ctx.createRadialGradient(c - R * 0.35, c - R * 0.4, R * 0.1, c, c, R * 1.15);
-      body.addColorStop(0, colours.hover);
-      body.addColorStop(0.45, colours.brand);
-      body.addColorStop(1, colours.solid);
-      ctx.fillStyle = body;
+      ctx.fillStyle = colours.brand;
       ctx.fill();
-
-      // Slow inner sheen gives depth without a face.
-      ctx.save();
-      ctx.clip();
-      const sx = c + Math.cos(t * 0.5) * R * 0.35;
-      const sy = c - R * 0.35 + Math.sin(t * 0.7) * R * 0.15;
-      const sheen = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * 0.9);
-      sheen.addColorStop(0, 'rgba(255,255,255,0.35)');
-      sheen.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sheen;
-      ctx.fillRect(0, 0, size, size);
-      ctx.restore();
 
       // Thinking: a thin sweeping arc around the orb.
       if (st === 'thinking') {
