@@ -29,13 +29,7 @@
 .bars[data-state="speaking"] i { animation: talk 900ms ease-in-out calc(var(--n) * -137ms) infinite alternate; }
 @keyframes talk { from { transform: scaleY(calc(var(--h) * .22)); } to { transform: scaleY(calc(var(--h) * .85)); } }
 @media (prefers-reduced-motion: reduce) { .bars[data-state="speaking"] i { animation: none; transform: scaleY(calc(var(--h) * .5)); } }
-
-.tools { display: flex; flex: none; align-items: center; gap: 8px; }
-.tools :global(.bv-btn) { height: 48px; font-size: 16px; }
 .error { flex: 1; font-size: 16px; line-height: 1.45; color: var(--bv-error); }
-.done { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 136px; padding: 20px clamp(24px, 4cqw, 88px); background: var(--bv-s1); font-size: 18px; color: var(--bv-t2); }
-.done b { color: var(--bv-t1); font-weight: 600; }
-.done :global(.bv-btn) { flex: none; height: 56px; padding: 0 26px; font-size: 18px; }
 
 @media (max-width: 767px) {
   .room { min-height: 0; }
@@ -50,7 +44,5 @@
   .words > .mine, .words > h1 + div { margin-top: 0; }
   .mine { margin-bottom: 12px; font-size: 16px; } .mine q { -webkit-line-clamp: 2; }
   .line { font-size: clamp(26px, 7.6vw, 34px); } .line[data-long="true"] { font-size: clamp(21px, 6vw, 28px); }
-  .tools { grid-column: 1 / -1; justify-content: space-between; }
   .cam { top: 14px; right: 14px; width: 88px; }
-  .done { flex-direction: column; align-items: stretch; gap: 14px; min-height: 0; }
 }
