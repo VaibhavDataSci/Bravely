@@ -50,12 +50,12 @@ export const ALL_ROLES = Object.values(ROLE_CATEGORIES).flat();
 
 export const EXPERIENCE_LEVELS = [
   { id: 'fresher', name: 'Fresher / Entry Level', years: '0-1' },
-  { id: 'junior', name: 'Junior Engineer', years: '1-2' },
-  { id: 'mid', name: 'Mid-Level Engineer', years: '3-5' },
-  { id: 'senior', name: 'Senior Engineer', years: '5-8' },
-  { id: 'staff', name: 'Staff Engineer', years: '8-12' },
-  { id: 'lead', name: 'Lead Engineer', years: '10+' },
-  { id: 'principal', name: 'Principal Engineer', years: '12+' },
+  { id: 'junior', name: 'Junior', years: '1-2' },
+  { id: 'mid', name: 'Mid-Level', years: '3-5' },
+  { id: 'senior', name: 'Senior', years: '5-8' },
+  { id: 'staff', name: 'Staff', years: '8-12' },
+  { id: 'lead', name: 'Lead', years: '10+' },
+  { id: 'principal', name: 'Principal', years: '12+' },
   { id: 'architect', name: 'Architect', years: '10+' },
   { id: 'manager', name: 'Manager', years: '8+' },
   { id: 'director', name: 'Director', years: '12+' },

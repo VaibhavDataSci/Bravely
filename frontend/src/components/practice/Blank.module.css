@@ -1,0 +1,20 @@
+/* A gap in a sentence, and the list that opens under it. */
+.blank { position: relative; display: inline-block; }
+.gap { padding: 0 0 1px; border: 0; border-bottom: 3px solid var(--bv-brand); background: none; color: var(--bv-brand); font: inherit; letter-spacing: inherit; line-height: 1.16; text-align: left; cursor: pointer; transition: color var(--bv-fast) var(--bv-ease), border-color var(--bv-fast) var(--bv-ease); }
+.gap[data-empty="true"] { border-bottom-style: dashed; border-color: var(--bv-on-wall); color: var(--bv-on-wall); }
+.gap:hover:not(:disabled), .gap[data-open="true"] { color: var(--bv-brand-hover); border-color: var(--bv-brand-hover); }
+.gap:disabled { opacity: .45; cursor: default; }
+.gap:focus-visible { outline-offset: 5px; }
+
+.panel { position: absolute; top: calc(100% + 12px); left: 0; z-index: 5; display: block; width: min(380px, calc(100vw - 40px)); padding: 8px; border-radius: 10px; background: var(--bv-s1); box-shadow: var(--bv-shadow-pop); font-size: 17px; font-weight: 400; line-height: 1.35; letter-spacing: 0; color: var(--bv-t1); animation: bv-fade 160ms var(--bv-ease); }
+.panel input { width: 100%; height: 46px; margin-bottom: 6px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--bv-border); background: none; color: var(--bv-t1); font-size: 17px; outline: 0; }
+.panel input:focus-visible { border-bottom-color: var(--bv-brand); box-shadow: inset 0 -1px 0 var(--bv-brand); }
+.list { max-height: min(340px, 42svh); overflow-y: auto; overscroll-behavior: contain; }
+.list:focus { outline: none; }
+.group { padding: 12px 14px 4px; font-size: 14px; color: var(--bv-t3); }
+.option { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 6px; cursor: pointer; }
+.option[data-active="true"] { background: var(--bv-s3); }
+.option[aria-selected="true"] { font-weight: 600; }
+.option svg { flex: none; color: var(--bv-brand); }
+.option small { display: block; margin-top: 1px; font-size: 15px; font-weight: 400; color: var(--bv-t2); }
+.none { padding: 14px; color: var(--bv-t2); overflow-wrap: anywhere; }
