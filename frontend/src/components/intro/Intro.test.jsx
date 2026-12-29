@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Intro } from './Intro';
+import { Intro, STEPS } from './Intro';
 import { IntroOnce } from './IntroOnce';
 
 const api = vi.hoisted(() => vi.fn(async () => ({})));
@@ -25,67 +26,86 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-it('opens on what Bravely is and can be skipped at once', async () => {
+const shaped = (w, h) => { vi.stubGlobal('innerWidth', w); vi.stubGlobal('innerHeight', h); };
+const film = async (container) => { await waitFor(() => expect(container.querySelector('video')).not.toBeNull()); return container.querySelector('video'); };
+
+it('starts silent, turns the sound on when asked, and can be skipped at once', async () => {
   motion(false);
   const onClose = vi.fn();
-  render(<Intro onClose={onClose} />);
-  expect(await screen.findByText(/get better at speaking/)).toBeInTheDocument();
+  const { container } = render(<Intro onClose={onClose} />);
+  const v = await film(container);
+  expect(v.muted).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Turn sound on' }));
+  expect(v.muted).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('gives phones the upright film', async () => {
+  motion(false);
+  shaped(390, 800);
+  const phone = render(<Intro onClose={() => {}} />);
+  expect((await film(phone.container)).querySelector('source')).toHaveAttribute('src', '/intro/tall.webm');
+  phone.unmount();
+  shaped(1440, 810);
+  const desk = render(<Intro onClose={() => {}} />);
+  expect((await film(desk.container)).querySelector('source')).toHaveAttribute('src', '/intro/wide.webm');
+});
+
+it('has every picture and film it asks for', () => {
+  const files = ['wide', 'tall'].flatMap((s) => [`${s}.webm`, `${s}.mp4`, `${s}-end.webp`, ...STEPS.map(([n]) => `${s}-${n}.webp`)]);
+  expect(files.filter((f) => !existsSync(`public/intro/${f}`))).toEqual([]);
 });
 
 it('lets people who turn motion off step through the same story', async () => {
   motion(true);
   const { container } = render(<Intro onClose={() => {}} />);
-  const next = await screen.findByRole('button', { name: 'Next' });
+  await screen.findByRole('button', { name: 'Next' });
   expect(container.querySelector('video')).toBeNull();
-  fireEvent.click(next);
-  expect(screen.getByText('Choose your interview.')).toBeInTheDocument();
-  // The same four lines as the setup page.
-  expect(screen.getByText('Data Analyst').closest('p').textContent).toBe('My job: Data AnalystMy level: juniorMy round: HRMy focus: teamwork');
-  fireEvent.click(next);
-  expect(screen.getByText('An AI interviewer asks you.')).toBeInTheDocument();
-  for (let i = 0; i < 8; i += 1) fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  for (const [, says] of STEPS) {
+    expect(screen.getByRole('img')).toHaveAccessibleName(says);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  }
   expect(screen.getByRole('link', { name: /Answer a question/ })).toHaveFocus();
 });
 
-it('tells the story in order and calls the report an example', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+it('ends on the next step and says that the film was an example', async () => {
   motion(false);
-  render(<Intro onClose={() => {}} />);
-  const wait = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-  await wait(10);
-  // The missing film costs two seconds of waiting before the words go on.
-  await wait(8000);
-  expect(screen.getByText('Choose your interview.')).toBeInTheDocument();
-  await wait(18000);
-  expect(screen.getByText('An example report')).toBeInTheDocument();
-  await wait(16500);
+  const { container } = render(<Intro onClose={() => {}} />);
+  fireEvent.ended(await film(container));
   expect(screen.getByText('Your turn.')).toBeInTheDocument();
-}, 20000);
+  expect(screen.getByText(/are an example/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Answer a question/ })).toHaveAttribute('href', '/daily-practice/topic-practice');
+});
 
 it('sends a visitor without an account to sign up', async () => {
-  motion(true);
+  motion(false);
   auth.user = null;
-  render(<Intro onClose={() => {}} />);
-  for (let i = 0; i < 10; i += 1) fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+  const { container } = render(<Intro onClose={() => {}} />);
+  fireEvent.ended(await film(container));
   expect(screen.getByRole('link', { name: /Answer a question/ })).toHaveAttribute('href', '/auth?mode=signup');
 });
 
-it('shows the film while it keeps up and drops it when it stalls', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+it('drops a film that stands still, but not one that is paused', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   motion(false);
   const { container } = render(<Intro onClose={() => {}} />);
   const wait = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   await wait(10);
-  const video = container.querySelector('video');
-  Object.defineProperty(video, 'readyState', { value: 4 });
-  await wait(500);
-  video.currentTime = 0.5;
-  await wait(100);
-  expect(video.dataset.moving).toBe('true');
-  await wait(3000);
-  expect(video.dataset.moving).toBe('false');
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  await wait(30000);
+  expect(container.querySelector('video')).not.toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await wait(13000);
+  expect(container.querySelector('video')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+});
+
+it('shows a play button when the phone does not start films by itself', async () => {
+  motion(false);
+  HTMLMediaElement.prototype.play = () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' }));
+  render(<Intro onClose={() => {}} />);
+  expect(await screen.findByRole('button', { name: 'Play' })).toBeInTheDocument();
 });
 
 it('plays once for an account and remembers it on the server', async () => {
@@ -106,17 +126,18 @@ it('plays once for an account and remembers it on the server', async () => {
   expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
 });
 
-it('switches to the other video once when the first one breaks', async () => {
+it('tries the other kind of video, then the first again, then shows the pictures', async () => {
   motion(false);
   const { container } = render(<Intro onClose={() => {}} />);
-  await waitFor(() => expect(container.querySelector('video')).not.toBeNull());
-  const v = container.querySelector('video');
+  const v = await film(container);
   fireEvent.error(v);
   expect(v).not.toHaveAttribute('src');
   Object.defineProperty(v, 'error', { value: { code: 3 }, configurable: true });
   fireEvent.error(v);
   expect(v.getAttribute('src')).toMatch(/\.mp4$/);
-  v.setAttribute('src', '/kept.mp4');
   fireEvent.error(v);
-  expect(v).toHaveAttribute('src', '/kept.mp4');
+  expect(v.getAttribute('src')).toMatch(/\.webm$/);
+  fireEvent.error(v);
+  expect(container.querySelector('video')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
 });

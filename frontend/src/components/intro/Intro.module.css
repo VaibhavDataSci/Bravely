@@ -1,100 +1,45 @@
-.intro { --side: clamp(20px, 6vw, 120px); position: fixed; inset: 0; width: 100vw; height: 100svh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--bv-wall); color: var(--bv-t1); }
+/* The film has its own daylight colours, in the dark theme too, so everything on top of it uses the light ones. */
+.intro {
+  --side: clamp(20px, 6vw, 120px);
+  --bv-s0: #FAF6EC; --bv-s1: #FEFCF9; --bv-s3: #F1ECDF; --bv-s4: #E7E0CF; --bv-border: rgba(14, 23, 20, .12); --bv-border-strong: rgba(14, 23, 20, .20); --bv-glass-hover: #F1ECDF;
+  --bv-t1: #0E1714; --bv-t2: #3F4D47; --bv-brand: #137653; --bv-brand-hover: #0F6346; --bv-on-wall: #37443E;
+  position: fixed; inset: 0; width: 100vw; height: 100svh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #0E1714; color: var(--bv-t1); color-scheme: light;
+}
 .intro:focus { outline: none; }
 .intro[open] { animation: arrive 420ms var(--bv-ease) both; }
-.intro::backdrop { background: var(--bv-s0); }
-.intro[data-paused="true"] *, .intro[data-paused="true"] *::after { animation-play-state: paused !important; }
+.intro::backdrop { background: #0E1714; }
 @keyframes arrive { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 
-.picture, .still { position: absolute; inset: 0; }
-.picture { transition: filter 600ms var(--bv-ease), transform 600ms var(--bv-ease); }
-.intro[data-scene="report"] .picture { filter: blur(22px); transform: scale(1.06); }
-.film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 100%; opacity: 0; transition: opacity 240ms linear; }
-.film[data-moving="true"] { opacity: 1; }
-.still { background: 78% 100% / cover no-repeat; }
+/* The film fills the window when the shapes are close. In any other window it is shown whole, like in a cinema. */
+.film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+@media (min-aspect-ratio: 3/2) and (max-aspect-ratio: 2/1) { .film { object-fit: cover; } }
+@media (min-aspect-ratio: 9/20) and (max-aspect-ratio: 13/20) { .film { object-fit: cover; } }
+.step .film { animation: arrive 200ms linear both; }
 
-/* The words stand on the empty wall at the left. */
-.words { position: absolute; inset: 0; }
-.big, .beside, .top { position: absolute; left: var(--side); }
-.big { top: 50%; width: min(46vw, 860px); transform: translateY(-58%); }
-.brand { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; font-size: 26px; font-weight: 600; animation: rise 640ms var(--bv-out) both; }
-.line { font-size: clamp(44px, min(6.2vw, 12svh), 124px); font-weight: 600; line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; }
-.small { margin-top: 20px; font-size: clamp(19px, 1.7vw, 30px); line-height: 1.4; color: var(--bv-on-wall); animation: rise 640ms var(--bv-out) var(--d, 160ms) both; }
-/* What this moment of the film explains. */
-.says { margin-bottom: clamp(14px, 2.4svh, 28px); font-size: clamp(22px, 2.2vw, 42px); font-weight: 500; line-height: 1.25; color: var(--bv-on-wall); animation: rise 560ms var(--bv-out) both; }
-.says[data-still="true"] { animation: none; }
-.says + .line { animation: rise 460ms var(--bv-out) both; }
-
-/* The four lines and the button end above the chairs of the film, at every window shape. */
-.top { top: clamp(36px, 7svh, 110px); }
-.sentence { max-width: 17em; min-height: 5.12em; font-size: clamp(22px, min(4.3vw, 5.3svh), 82px); font-weight: 600; line-height: 1.28; letter-spacing: -0.015em; animation: rise 640ms var(--bv-out) 300ms both; }
-.gap { padding-bottom: 1px; border-bottom: 3px dashed var(--bv-on-wall); color: var(--bv-on-wall); font-weight: inherit; }
-.gap[data-filled="true"] { border-bottom: 3px solid var(--bv-brand); color: var(--bv-brand); animation: arrive 320ms var(--bv-ease) both; }
-.sentence > span { display: block; white-space: nowrap; }
-.enter { display: inline-flex; align-items: center; gap: 10px; height: 58px; margin-top: 2.2svh; padding: 0 28px; border-radius: 10px; background: var(--bv-brand); color: var(--bv-s1); font-size: 19px; font-weight: 600; opacity: .45; transition: opacity 260ms, transform 160ms var(--bv-ease), background-color 160ms; }
-.enter[data-ready="true"] { opacity: 1; }
-.enter[data-pressed="true"] { background: var(--bv-brand-hover); transform: scale(.95); }
-
-.beside { top: 0; bottom: 132px; display: flex; flex-direction: column; justify-content: center; width: min(44vw, 820px); }
-.question { min-height: 4.4em; font-size: clamp(34px, min(4.4vw, 7.8svh), 88px); font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
-.spoken { min-height: 8em; font-size: clamp(22px, min(2.3vw, 4.1svh), 44px); line-height: 1.45; }
-.spoken span { animation: arrive 200ms linear calc(var(--i) * 138ms + 200ms) both; }
-.tag { position: absolute; right: 28px; bottom: 152px; padding: 7px 12px 8px; border-radius: 10px; background: #0E1714; color: #fff; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.tag small { display: block; font-size: 13px; font-weight: 400; color: #C9D3CE; }
-.bar { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: clamp(18px, 2.6vw, 40px); height: 132px; padding: 0 var(--side); background: var(--bv-s1); }
-.mic { display: grid; flex: none; place-items: center; width: 80px; height: 80px; border-radius: 50%; background: var(--bv-brand); color: var(--bv-s1); }
-.bar p { flex: none; width: 11.5em; font-size: 21px; font-weight: 600; line-height: 1.3; }
-.bar p span { display: block; font-size: 16px; font-weight: 400; color: var(--bv-t2); }
-.wave { display: flex; flex: 1; align-items: center; justify-content: space-between; height: 60px; }
-.wave i { width: 5px; height: 4px; border-radius: 3px; background: var(--bv-s4); }
-.wave[data-on="true"] i { height: calc(var(--h) * 60px); background: var(--bv-brand); animation: speak 260ms var(--bv-out) calc(var(--i) * 66ms + 200ms) backwards; }
-@keyframes speak { from { background: var(--bv-s4); transform: scaleY(.07); } }
-
-/* The report covers the room the way a sheet of paper covers a desk. */
-.result { position: absolute; inset: 0; display: flex; flex-direction: column; padding: clamp(44px, 17svh, 200px) var(--side) 0; }
-.sheet { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) clamp(240px, 22vw, 400px); border-radius: 6px 6px 0 0; background: var(--bv-s1); box-shadow: var(--bv-paper-shadow); animation: slide 720ms var(--bv-out) both; }
-@keyframes slide { from { transform: translateY(70svh); } }
-.sheet > div { padding: clamp(28px, 5svh, 60px) clamp(28px, 4vw, 80px); }
-.label { font-size: 18px; color: var(--bv-t3); }
-.fix { margin-top: 1.6svh; font-size: clamp(32px, min(5.2vw, 9.2svh), 104px); font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; animation: rise 640ms var(--bv-out) 500ms both; }
-.said { margin-top: 4.5svh; padding-top: 3.4svh; border-top: 1px solid var(--bv-border); font-size: clamp(20px, min(3.05vw, 5.7svh), 62px); line-height: 1.66; animation: arrive 500ms linear 900ms both; }
-.said mark { --ink: var(--bv-brand); padding-bottom: 2px; background: linear-gradient(var(--ink) 0 0) 0 100% / 100% 3px no-repeat; color: inherit; animation: draw 620ms var(--bv-out) calc(var(--i) * 480ms + 1500ms) backwards; }
-.said mark[data-kind="filler"] { --ink: var(--bv-warning); color: var(--bv-warning); }
-@keyframes draw { from { background-size: 0 3px; } }
-.sheet > .score { border-left: 1px solid var(--bv-border); font-size: clamp(17px, 1.6vw, 30px); color: var(--bv-t2); }
-.score b { display: block; margin: 2.6svh 0 3.4svh -.05em; font-size: clamp(90px, 10.5vw, 200px); font-weight: 600; line-height: .84; letter-spacing: -0.02em; color: var(--bv-t1); animation: rise 640ms var(--bv-out) 700ms both; }
-.score p { padding: 2.4svh 0; border-top: 1px solid var(--bv-border); animation: arrive 460ms linear 1300ms both; }
-
+/* The end stands in the last picture of the film: the words on the empty wall, the room beside or below them. */
+.end { position: absolute; inset: 0; background: #FAF6EC 50% 50% / cover no-repeat; }
+.turn { position: absolute; top: 46%; left: var(--side); width: min(46vw, 860px); transform: translateY(-58%); }
+.line { font-size: clamp(44px, min(7.4vw, 14svh), 150px); font-weight: 600; line-height: 1.02; letter-spacing: -0.02em; animation: rise 640ms var(--bv-out) both; }
+.small { margin-top: 20px; font-size: clamp(19px, 1.7vw, 30px); line-height: 1.4; color: var(--bv-on-wall); animation: rise 640ms var(--bv-out) 160ms both; }
 .go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; animation: rise 640ms var(--bv-out) 300ms both; }
 .go :global(.bv-btn) { height: 58px; padding: 0 28px; font-size: 19px; }
 .go :global(.bv-btn--secondary), .controls :global(.bv-btn--secondary) { background: var(--bv-s1); border-color: var(--bv-border); }
+.note { max-width: 32em; margin-top: 22px; font-size: 15px; line-height: 1.4; color: var(--bv-on-wall); animation: arrive 640ms linear 700ms both; }
+
 .controls { position: absolute; z-index: 2; top: max(24px, env(safe-area-inset-top)); right: 28px; display: flex; align-items: center; gap: 10px; }
 .controls :global(.bv-icon-btn) { width: 46px; height: 46px; border-radius: 50%; background: var(--bv-s1); color: var(--bv-t1); }
 .controls :global(.bv-btn) { height: 46px; padding: 0 22px; font-size: 17px; }
 
-/* On a phone the words are above and the room below. */
-@media (max-width: 767px) {
-  .intro { background: var(--bv-wall-small); }
-  .picture { top: 34svh; -webkit-mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.06) 3%, rgb(0 0 0 / 0.22) 6%, rgb(0 0 0 / 0.43) 9%, rgb(0 0 0 / 0.65) 12%, rgb(0 0 0 / 0.84) 15%, rgb(0 0 0 / 0.96) 17.6%, #000 20%); mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.06) 3%, rgb(0 0 0 / 0.22) 6%, rgb(0 0 0 / 0.43) 9%, rgb(0 0 0 / 0.65) 12%, rgb(0 0 0 / 0.84) 15%, rgb(0 0 0 / 0.96) 17.6%, #000 20%); }
-  .film { object-position: 76% 100%; } .still { background-position: 76% 100%; }
-  .big, .top, .beside { top: 84px; right: 20px; bottom: auto; width: auto; transform: none; }
-  .big { top: 112px; }
-  .line { font-size: clamp(42px, 13vw, 60px); }
-  .brand { margin-bottom: 16px; font-size: 22px; } .brand img { width: 34px; height: 34px; }
-  .sentence { min-height: 5.44em; font-size: clamp(26px, 7.4vw, 36px); line-height: 1.36; }
-  .enter { margin-top: 3svh; }
-  .question { min-height: 0; font-size: clamp(27px, 8vw, 36px); }
-  .spoken { min-height: 0; font-size: 20px; line-height: 1.42; }
-  .tag { right: 16px; bottom: 120px; }
-  .bar { gap: 14px; height: 104px; } .mic { width: 64px; height: 64px; } .bar p { width: auto; font-size: 18px; } .bar p span { font-size: 14px; }
-  .wave i { width: 3px; } .wave i:nth-child(n + 25) { display: none; } .wave i { flex: none; }
-  .result { padding: 84px 0 0; } .result .says { padding: 0 20px; }
-  .sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; margin: 0 12px; }
-  .sheet > div { padding: 24px 22px 0; }
-  .fix { font-size: 32px; } .said { margin-top: 18px; padding-top: 16px; font-size: 18px; line-height: 1.6; }
-  .sheet > .score { margin-top: 18px; border-left: 0; } .score b { margin-bottom: 16px; font-size: 88px; } .score p { padding: 10px 0; }
-  .go :global(.bv-btn) { width: 100%; }
+@media (max-width: 767px), (max-aspect-ratio: 1/1) {
+  .end { background-position: 50% 100%; }
+  .turn { top: 96px; right: 20px; left: 20px; width: auto; max-width: 560px; transform: none; }
+  .line { font-size: clamp(48px, 15vw, 84px); }
+  .small { margin-top: 12px; } .go { margin-top: 24px; } .go :global(.bv-btn) { width: 100%; }
+  .note { margin-top: 16px; font-size: 13px; }
   .controls { top: max(18px, env(safe-area-inset-top)); right: 16px; }
 }
 /* A phone on its side. */
-@media (max-height: 520px) and (min-width: 768px) { .beside { bottom: 96px; } .bar { height: 96px; } .mic { width: 60px; height: 60px; } .tag { bottom: 108px; } .spoken, .question { min-height: 0; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .turn { top: 50%; right: auto; left: var(--side); width: 60vw; transform: translateY(-50%); } .line { font-size: 48px; } .small { margin-top: 8px; } .go { margin-top: 16px; } .go :global(.bv-btn) { width: auto; height: 48px; } .note { max-width: 24em; margin-top: 12px; font-size: 13px; } }
+/* A short phone. */
+@media (max-width: 767px) and (max-height: 640px) { .turn { top: 72px; } .go { margin-top: 18px; gap: 10px; } .go :global(.bv-btn) { height: 52px; } .note { margin-top: 12px; } }
