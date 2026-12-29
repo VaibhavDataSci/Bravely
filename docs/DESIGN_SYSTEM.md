@@ -20,7 +20,7 @@ Status key: **Exists** (in repo) · **Static** (UI, fake data) · **Planned** (n
 | Line/glass | border `rgba(255,255,255,.05)`, borderMid `.10`, glass `.03`, glassHover `.06` |
 | Workflow accent | dashboard `#A78BFA`, daily `#22D3EE`, mock `#D946EF`, coding `#F97316`, group `#EC4899`, analytics `#3B82F6`, settings `#C084FC` |
 
-Fonts: Inter (`--font-sans`), JetBrains Mono (`--font-mono`).
+Fonts: Radio Canada (`--font-sans`) in 400, 500 and 600 only, Source Code Pro (`--font-mono`) for code.
 Shared components: `GlassCard`, `NeonButton`, `NeonInput`, `Tag`, `ScoreRing`, `MiniBar`, `MicWave`, `AIAvatar`, `VideoCall`.
 
 ### Token debt to fix first
@@ -89,7 +89,7 @@ Every route above needs: loading (skeleton, not spinner), empty (explains next a
 - Interviewer persona has name, tone and round type (HR, technical, behavioural), shown in the session header.
 - Question card, answer capture (voice/text), live transcript, timer, question n of N.
 - Thinking state while the AI generates the next question (target <3 s, show progress after that).
-- End-of-session transition to report with visible "generating report" state (backend: BullMQ job, placeholder today).
+- End-of-session transition to report with visible "generating report" state.
 - Report sections: overall score and verdict, six metrics (confidence, clarity, fluency, structure, vocabulary, tone), per-question feedback, filler words, next steps. Matches `BACKEND_GUIDE.md` Reports schema.
 
 ## 8. Accessibility baseline
@@ -105,7 +105,24 @@ Static screens must be labelled in code (`// TODO(api)`) and use realistic fixtu
 ## 10. Out of scope here
 Federated learning (future research), new top-level screens, FastAPI/Vite/Supabase assumptions.
 
-## 11. Next
+## 11. Play and its characters
+- Four characters: Rex (fillers), Vira (pauses), Leo the lion (pace) and Neel the bird (words). A player's own pick also stands beside their streak and in the win moment. Always shown head to feet, standing on a floor, with three moods: `''`, `win` and `lose` (`<Character who mood>`). A full week brings out all four. Each has one soft colour, defined in `components/play/Play.module.css`.
+- They appear only in Play and in the streak moment after a session. Never in interviews, coding, calls, reports or on the landing page.
+- Big numbers, few words. Colour is never the only signal.
+
+## 12. Rooms, cream and motion
+
+- **Width.** Every page uses the whole window with one side margin (`--bv-side`, 16 to 48px) and stops at 2400px (`--bv-wide`). Room to spare becomes more columns, never wider fields. The room picture grows so no page ends half empty.
+- **No repeats.** Each page has its own corner: `mic`, `stage`, `evening`, `pair`, `peer`, `group`, `code`, `easel`, `desk`, `shelf`, `lamp`.
+- **The growing room.** The dashboard shows your own room (`own0` to `own6`). It gains one thing at 3, 7, 14, 30, 50 and 100 days in a row, and nothing is ever taken away. The steps are in `lib/room.js`.
+- **The intro.** A 12 second film of that room filling up, for a first visit (`components/intro`, films in `public/intro`). Silent, can be skipped, plays once per account, and is a still picture with reduced motion. All words are real text on top.
+- **Rooms.** Each page opens on a corner of the same interview room (`components/Scene.jsx`, pictures in `public/rooms`): day in the light theme, evening in the dark one. Text stays on the bare wall at the left; measure its contrast on the real pixels.
+- **Paper.** Content lies on `.bv-paper` sheets that overlap the room by 44px.
+- **Cream.** Light theme: 30% cream on the page (`--bv-s0`), 10% on sheets (`--bv-s1`), never pure white. PDFs stay white.
+- **People.** `components/Avatar.jsx` draws a picture from the name. Nothing is stored or fetched.
+- **Motion.** One easing (`--bv-out`), helpers in `globals.css` and `components/motion`. Things arrive once, then stay still. Only live states (listening, searching) loop. Reduced motion shows the end state at once.
+
+## 13. Next
 1. Resolve token debt (§2).
 2. Redesign order follows engineering order: `auth` → `solo-select` → `solo-session` → `report` → `dashboard`, then peer, daily, coding.
 3. Per screen: wireframe with state matrix → build against `src/mocks/` → swap to API as endpoints land.
