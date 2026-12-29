@@ -4,20 +4,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const MAX_SECONDS = 120;
 const PREFERRED_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
 
-const pickMimeType = () =>
+export const pickMimeType = () =>
   (typeof MediaRecorder !== 'undefined' && PREFERRED_TYPES.find((t) => MediaRecorder.isTypeSupported(t))) || '';
 
 // Echo cancellation and noise suppression help transcription accuracy.
-const AUDIO = { echoCancellation: true, noiseSuppression: true, channelCount: 1 };
+export const AUDIO = { echoCancellation: true, noiseSuppression: true, channelCount: 1 };
 
-const ERRORS = {
+export const ERRORS = {
   unsupported: 'This browser cannot record audio. Try a recent Chrome, Edge, Firefox or Safari.',
   blocked: 'Microphone access is blocked. Allow it in your browser settings, then try again.',
   missing: 'No microphone found. Connect one and try again.',
   failed: 'Could not start the microphone. Please try again.',
 };
-const codeFor = (err) => (err?.name === 'NotAllowedError' ? 'blocked' : err?.name === 'NotFoundError' ? 'missing' : 'failed');
-const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined';
+export const codeFor = (err) => (err?.name === 'NotAllowedError' ? 'blocked' : err?.name === 'NotFoundError' ? 'missing' : 'failed');
+export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined';
 
 /**
  * Records microphone audio one answer at a time.
