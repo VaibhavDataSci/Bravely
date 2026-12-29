@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { CODING_AI_MESSAGES, PROBLEMS } from '@/app/(app)/solo-session/codingProblems';
 import { INTERVIEWERS } from './interviewers';
 import { VISEMES } from './lipSync';
-import { CALL_END, CALL_THEMES, CODING_LINES, OPENINGS, QUESTIONS, callGreeting, greeting } from './script';
+import { CALL_END, CALL_THEMES, CODING_LINES, OPENINGS, QUESTIONS, TALK, callGreeting, greeting } from './script';
 import { lineKey, unpack } from './voice';
 
 describe.each(INTERVIEWERS)('$name', (person) => {
   const folder = `public/interviewers/${person.id}`;
   const book = JSON.parse(readFileSync(`${folder}/lines.json`, 'utf8'));
   const lines = [
-    greeting(person.name), callGreeting(person.name), CALL_END,
+    greeting(person.name), callGreeting(person.name), CALL_END, ...Object.values(TALK),
     ...Object.values(QUESTIONS).flat().map(([q]) => q), ...OPENINGS, ...Object.values(CALL_THEMES).flatMap((t) => t.prompts),
     ...Object.values(CODING_LINES).flat(), ...Object.values(CODING_AI_MESSAGES).flat(), ...PROBLEMS.flatMap((p) => p.hints),
   ];

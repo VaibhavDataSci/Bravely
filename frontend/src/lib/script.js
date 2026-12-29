@@ -4,7 +4,14 @@
 /** The first words of every session. Bravely always says out loud that this is an AI. */
 export const greeting = (name) => `Hi, I'm ${name}, your AI interviewer.`;
 export const callGreeting = (name) => `Hi, I'm ${name}, your AI coach.`;
-export const CALL_END = 'Thanks, that was a great chat. Save it to see your report.';
+export const CALL_END = 'Thanks, that was a great chat. I am getting your report ready.';
+
+/** What an interviewer says between answers, so nobody has to press anything. */
+export const TALK = {
+  again: 'Sorry, I did not catch that. Could you say it again?',
+  next: 'Thank you. Let us move on.',
+  end: 'Thank you, that was my last question. I am preparing your report now.',
+};
 
 /** Interview questions by role: the question, then the kind of answer it needs. */
 export const QUESTIONS = {
