@@ -1,10 +1,13 @@
 import bcrypt from 'bcrypt';
 import * as db from '../../config/db.js';
+import { AIMS, LEVEL_WORDS } from '../../ai/interviewer.js';
 import { checkGoogle, credentialSchema } from '../auth/google.js';
 import { forgetResets, tellPasswordChanged } from '../auth/reset.js';
 import { PUBLIC_COLUMNS, isValidEmail, issueToken, passwordProblem } from '../auth/routes.js';
 
 const BCRYPT_ROUNDS = 10;
+const GOALS = Object.keys(AIMS);
+const LEVELS = Object.keys(LEVEL_WORDS);
 // Password changes and deletion are sensitive, so they get a tighter limit than the global one.
 const sensitive = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
 
@@ -52,9 +55,11 @@ export default async function settingsRoutes(fastify) {
         minProperties: 1,
         additionalProperties: false,
         properties: {
-          goal: { type: 'string', enum: ['interviews', 'confidence', 'presenting', 'english'] },
-          level: { type: 'string', enum: ['student', 'early', 'experienced', 'lead'] },
+          goal: { type: ['string', 'null'], enum: [...GOALS, null] },
+          level: { type: ['string', 'null'], enum: [...LEVELS, null] },
           dailyMinutes: { type: 'integer', enum: [5, 10, 15, 20] },
+          // Where somebody left setup, so they can finish it on any device.
+          setupStep: { type: ['string', 'null'], enum: ['goal', 'level', 'daily', 'mic', null] },
           onboarded: { type: 'boolean' },
           introSeen: { type: 'boolean' },
         },

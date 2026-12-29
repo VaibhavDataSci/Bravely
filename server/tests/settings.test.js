@@ -35,8 +35,28 @@ describe('settings API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
     assert.equal(seen.json().user.passwordHash, undefined);
     const me = (await app.inject({ url: '/api/auth/me', headers: auth })).json();
     assert.equal(me.user.preferences.introSeen, true);
-    for (const bad of [{}, { goal: 'fame' }, { dailyMinutes: 7 }, { introSeen: 'maybe' }]) assert.equal((await send(bad)).statusCode, 400);
+    // Setup can be left in the middle and finished later, and a goal without a level clears the old one.
+    const left = (await send({ level: 'lead', setupStep: 'daily' })).json().user.preferences;
+    assert.deepEqual([left.level, left.setupStep], ['lead', 'daily']);
+    const ended = (await send({ goal: 'english', level: null, setupStep: null, onboarded: true })).json().user.preferences;
+    assert.deepEqual([ended.goal, ended.level, ended.setupStep, ended.onboarded, ended.dailyMinutes], ['english', null, null, true, 15]);
+    for (const bad of [{}, { goal: 'fame' }, { level: 'boss' }, { setupStep: 'end' }, { dailyMinutes: 7 }, { introSeen: 'maybe' }]) assert.equal((await send(bad)).statusCode, 400);
     assert.equal((await app.inject({ method: 'PATCH', url: '/api/settings/preferences', payload: { introSeen: true } })).statusCode, 401);
+  });
+
+  test('counts what was practised today, on the clock of the person', async () => {
+    const db = await import('../src/config/db.js');
+    const { rows: [{ id }] } = await db.query('SELECT id FROM users WHERE lower(email) = lower($1)', [email]);
+    const today = async (zone) => (await app.inject({ url: '/api/daily/today', headers: { ...auth, 'x-time-zone': zone } })).json().seconds;
+    assert.equal(await today('UTC'), 0);
+    const add = (when, sec) => db.query(`INSERT INTO sessions ("userId", transcript, "durationSec", metrics, fluency, "createdAt") VALUES ($1, 'x', $2, '{}', '{}', ${when})`, [id, sec]);
+    await add('now()', 61.4);
+    await add("now() - interval '26 hours'", 500);
+    await db.query(`INSERT INTO answer_lines ("userId", sheet, place, met, measures, line) VALUES ($1, 0, 1, true, '{"sec": 12.2}', 'x'), ($1, 0, 2, true, '{"pace": 120}', 'y')`, [id]);
+    assert.equal(await today('UTC'), 74);
+    assert.equal((await app.inject({ url: '/api/daily/today' })).statusCode, 401);
+    await db.query('DELETE FROM sessions WHERE "userId" = $1', [id]);
+    await db.query('DELETE FROM answer_lines WHERE "userId" = $1', [id]);
   });
 
   test('updates the display name and rejects a blank one', async () => {

@@ -3,7 +3,7 @@ import { hear, logAiError, sendAiError } from './hear.js';
 import { evaluate, chatStream, aiConfigured, AiUnavailableError } from '../../ai/groq.js';
 import { analyzeSpeech } from '../../ai/metrics.js';
 import { scoreSpeech } from '../../ai/scoring.js';
-import { codingReply, nextTurn } from '../../ai/interviewer.js';
+import { LEVEL_WORDS, codingReply, nextTurn } from '../../ai/interviewer.js';
 import { signTake, readTakes, TAKES_SCHEMA, BAD_TAKE } from '../../ai/takes.js';
 import { signReceipt, textHash } from '../../ai/receipts.js';
 import * as db from '../../config/db.js';
@@ -13,6 +13,15 @@ import { AI_SPENT, spendAi } from '../auth/account.js';
 
 // Shown next to every score. Keep in sync with the notice in the app.
 export const SCORE_NOTICE = 'Scores are practice feedback from automated speech-to-text and an AI model. Transcription is less accurate for some accents, speech differences and noisy audio, filler words are often undercounted, and the AI can mis-score. Use scores to track your own progress. This is not a clinical, exam or hiring assessment.';
+
+/** What the person said about themselves in setup. Empty when they skipped it. */
+async function setupAnswers(userId) {
+  if (!POSTGRES_URL) return {};
+  try {
+    const { rows: [user] } = await db.query('SELECT preferences FROM users WHERE id = $1', [userId]);
+    return user?.preferences ?? {};
+  } catch { return {}; } // the talk goes on without them
+}
 
 export default async function (fastify) {
   fastify.addHook('onRequest', fastify.authenticate);
@@ -109,7 +118,8 @@ export default async function (fastify) {
     const { useResume, ...setup } = request.body;
     try {
       const resume = useResume && POSTGRES_URL ? await resumeSummary(db, request.user.id) : null;
-      return await nextTurn({ ...setup, role: setup.role || 'Software Engineer', resume });
+      const { goal, level } = await setupAnswers(request.user.id);
+      return await nextTurn({ ...setup, level: setup.level || LEVEL_WORDS[level], goal, role: setup.role || 'Software Engineer', resume });
     } catch (err) {
       return sendAiError(reply, err);
     }

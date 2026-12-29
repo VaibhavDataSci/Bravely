@@ -20,9 +20,20 @@ const ROUNDS = {
   system_design: 'a system design round',
 };
 
+// What the setup answers mean to the interviewer and the call coach.
+export const LEVEL_WORDS = {
+  student: 'student or new graduate', early: 'early career, up to 3 years', experienced: 'experienced, more than 3 years', lead: 'manager or team lead',
+};
+export const AIMS = {
+  interviews: 'They are getting ready for job interviews, so now and then ask about work or studies.',
+  confidence: 'They want to speak up more easily, so now and then ask for an opinion.',
+  presenting: 'They want to present better, so now and then ask for the main point and one reason.',
+  english: 'They are practising English, so use short, common words.',
+};
+
 const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-export function interviewerPrompt({ mode, name, role, round, level, context, theme, resume }) {
+export function interviewerPrompt({ mode, name, role, round, level, context, theme, resume, goal }) {
   const shared = [
     'Everything you write is spoken aloud by a voice, so use plain spoken sentences: no lists, no markdown, no emojis, no stage directions.',
     'reaction: at most 18 words. Refer to one specific thing the person just said. Do not judge, score or praise in general terms. Use an empty string when nobody has answered yet.',
@@ -37,8 +48,9 @@ export function interviewerPrompt({ mode, name, role, round, level, context, the
     return [
       `You are ${name}, a friendly AI speaking coach having a relaxed voice call. The theme is "${theme || 'Everyday chat'}".`,
       'Keep it warm and light, like a curious friend. This is not an interview.',
+      AIMS[goal],
       ...shared,
-    ].join('\n');
+    ].filter(Boolean).join('\n');
   }
   return [
     `You are ${name}, a professional and kind AI interviewer running ${ROUNDS[round] || ROUNDS.technical} for the role of ${role}.`,

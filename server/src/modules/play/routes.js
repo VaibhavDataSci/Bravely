@@ -104,7 +104,7 @@ export default async function playRoutes(fastify) {
     const saved = await transaction(db, async (client) => {
       // Locked, so the same line sent twice at once is only paid for once.
       await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [id]);
-      const written = await writeLine(client, id, { sheet, place, measures: measure(text, metrics), line });
+      const written = await writeLine(client, id, { sheet, place, measures: { ...measure(text, metrics), sec: metrics.durationSec }, line });
       if (!written) return null;
       const { xp, ...rest } = written;
       return { line, ...rest, progress: xp ? await award(client, id, xp, 'answer', { zone }) : await currentProgress(client, id, zone) };

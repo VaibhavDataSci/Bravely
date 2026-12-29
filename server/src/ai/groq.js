@@ -40,7 +40,8 @@ async function groqFetch(path, init, { timeoutMs = 20000 } = {}) {
       res.status === 429 ? 429 : 502
     );
     err.retryAfter = retryAfter;
-    err.detail = detail.slice(0, 300);
+    // Groq may repeat what the model wrote, which can quote the person. That must not reach the logs.
+    err.detail = detail.replace(/"failed_generation"\s*:\s*"(?:\\.|[^"\\])*"?/g, '"failed_generation":""').slice(0, 300);
     throw err;
   }
   return res;

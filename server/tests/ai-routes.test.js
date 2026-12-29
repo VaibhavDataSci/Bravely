@@ -26,7 +26,7 @@ before(async () => {
   token = app.jwt.sign({ id: 'u1', role: 'user', email: 'a@b.co' });
 });
 afterEach(() => { globalThis.fetch = realFetch; groqCalls.length = 0; });
-after(async () => { await app.close(); });
+after(async () => { await app.close(); await (await import('../src/config/db.js')).closePool(); });
 
 const headers = () => ({ authorization: `Bearer ${token}` });
 const longText = Array.from({ length: 160 }, (_, i) => `word${i}`).join(' ') + '.';
@@ -272,4 +272,23 @@ test('vague words are never praised in the margin', async () => {
   assert.deepEqual(res.json().feedback.notes.map((n) => [n.good, n.note]), [
     [false, 'How much? Give a number'], [false, 'Which one? Name it'], [false, 'What happened in the end?'], [true, 'A number people remember'],
   ]);
+});
+
+test('the call coach hears the goal from setup', async () => {
+  const { interviewerPrompt } = await import('../src/ai/interviewer.js');
+  const call = (goal) => interviewerPrompt({ mode: 'call', name: 'Meera', goal });
+  assert.match(call('english'), /short, common words/);
+  assert.doesNotMatch(call(undefined), /undefined/);
+  assert.equal(call('made-up'), call(undefined));
+});
+
+test('what a person said never reaches the server log, even when the AI service sends it back in an error', async () => {
+  const lines = [];
+  const { default: buildApp } = await import('../src/app.js');
+  const logged = await buildApp({ checkAccounts: false, logger: { level: 'warn', stream: { write: (line) => lines.push(line) } } });
+  mockGroq(() => json({ error: { code: 'json_validate_failed', failed_generation: '{"improvement":"Say why the secret merger failed"}' } }, 400));
+  await logged.inject({ method: 'POST', url: '/api/ai/next', headers: headers(), payload: { mode: 'call', name: 'Arjun', history: [] } });
+  await logged.close();
+  assert.match(lines.join(''), /json_validate_failed/);
+  assert.doesNotMatch(lines.join(''), /merger/);
 });
