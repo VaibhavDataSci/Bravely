@@ -9,11 +9,12 @@ import styles from './landing.module.css';
 // The film is only fetched when someone asks for it.
 const Intro = dynamic(() => import('@/components/intro/Intro').then((m) => m.Intro), { ssr: false });
 
-export function StartButton() {
+/** The small one is for the menu bar; pages count only the big ones as a start button in view. */
+export function StartButton({ small = false }) {
   const signedIn = useAuth().status === 'authenticated';
   return (
-    <Link href={signedIn ? '/dashboard' : '/auth?mode=signup'} className={`bv-btn bv-btn--primary ${styles.start}`}>
-      {signedIn ? 'Open dashboard' : 'Record your first answer'} <ArrowRight size={20} aria-hidden="true" />
+    <Link href={signedIn ? '/dashboard' : '/auth?mode=signup'} data-start={small ? undefined : ''} className={`bv-btn bv-btn--primary ${small ? styles.quick : styles.start}`}>
+      {signedIn ? 'Open dashboard' : small ? 'Start' : 'Record your first answer'} {!small && <ArrowRight size={20} aria-hidden="true" />}
     </Link>
   );
 }

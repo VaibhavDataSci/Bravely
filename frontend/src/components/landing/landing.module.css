@@ -3,11 +3,16 @@
 :global(:root[data-theme="light"]) .page { --sheet: #EEE7D8; }
 @media (prefers-color-scheme: light) { :global(:root[data-theme="system"]) .page { --sheet: #EEE7D8; } }
 
-/* The menu: part of the picture at the top, a plain bar when it is called back. */
-.nav { position: fixed; top: 0; right: 0; left: 0; z-index: 5; display: flex; align-items: center; padding: 22px var(--pad); transition: transform 320ms var(--bv-ease), background-color 200ms; }
-.nav[data-state="back"] { padding-block: 14px; background: var(--bv-s1); box-shadow: 0 1px 0 var(--bv-border); }
+/* The menu: part of the picture at the top, only the name and a start button further down, a plain bar when it is called back. */
+.nav { position: fixed; top: 0; right: 0; left: 0; z-index: 5; display: flex; align-items: center; min-height: 76px; padding: 10px var(--pad); transition: transform 320ms var(--bv-ease), background-color 200ms; }
+.nav[data-state="back"], .nav[data-state="slim"] { min-height: 64px; }
+.nav[data-state="back"] { background: var(--bv-s1); box-shadow: 0 1px 0 var(--bv-border); }
 .nav[data-state="away"]:not(:focus-within) { transform: translateY(-101%); }
 .nav[data-state="away"]:focus-within { background: var(--bv-s1); }
+.nav[data-state="slim"]:not(:focus-within) :is(.links, .signIn) { display: none; }
+.nav[data-state="slim"][data-over="paper"] { background: var(--sheet); }
+.nav[data-state="slim"][data-over="words"] { background: var(--bv-s1); box-shadow: 0 1px 0 var(--bv-border); }
+.nav[data-state="slim"]:is([data-over="paper"], [data-ink="dark"]) .brand { color: #0E1714; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; letter-spacing: 0; }
 .brand img { object-fit: contain; }
 .links { display: flex; gap: 28px; margin-left: 52px; font-weight: 500; }
@@ -15,12 +20,21 @@
 .signIn { margin-left: auto; color: var(--bv-t1); font-weight: 600; text-decoration: none; }
 .links a, .signIn { padding: 6px 0; text-underline-offset: 5px; }
 .links a:hover, .signIn:hover { color: var(--bv-t1); text-decoration: underline; }
+.side { display: flex; align-items: center; gap: 24px; margin-left: auto; }
+.side .signIn { margin-left: 0; }
+.quick { height: 44px; padding: 0 18px; font-size: 16px; }
+.nav[data-start="big"] .quick { display: none; }
+
+/* Says once that there is more below; the first scroll takes it away. */
+.hint { position: absolute; top: calc(100svh - 58px); right: var(--pad); z-index: 1; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; color: var(--on-wall); pointer-events: none; transition: opacity 240ms var(--bv-ease); }
+.nav:not([data-state="top"]) ~ main .hint { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .hint { animation: hint 700ms var(--bv-out) 1400ms backwards; } @keyframes hint { from { opacity: 0; transform: translateY(-10px); } } }
 
 /* ── The walk. The room is pinned while the words scroll over it; the camera follows the scroll. ── */
-.track { position: relative; height: 510svh; }
+.track { position: relative; height: 390svh; }
 .stage { position: sticky; top: 0; height: 100svh; overflow: hidden; background: var(--bv-wall); }
+.view { position: absolute; inset: 0; opacity: 0; }
 .picture img, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 100%; }
-.stage canvas { opacity: 0; }
 .stage i { position: absolute; inset: 0; background: var(--sheet); opacity: 0; }
 .intro { position: absolute; top: 0; right: 0; left: 0; padding: clamp(76px, 11.4svh, 130px) var(--pad) 0; }
 .intro h1 { font-size: clamp(56px, min(7.2vw, 12.6svh), 132px); font-weight: 600; line-height: .98; letter-spacing: -0.02em; }
@@ -31,8 +45,8 @@
 .fine { max-width: 27vw; margin-top: 14px; font-size: 15px; line-height: 1.5; color: var(--on-wall); }
 
 /* Seated: the question comes from the empty chair, and the answer is yours. */
-.talk { position: absolute; top: 135svh; right: 0; left: 0; height: 255svh; pointer-events: none; }
-.talk > div { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1.6svh; padding: 11svh var(--pad) 0; }
+.talk { position: absolute; top: 70svh; right: 0; left: 0; height: 215svh; pointer-events: none; }
+.talk > div { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1.6svh; padding: max(11svh, 80px) var(--pad) 0; }
 .talk h2 { max-width: 11em; margin-bottom: 1.2svh; font-size: clamp(32px, min(4.2vw, 7.2svh), 76px); font-weight: 600; line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; }
 .talk p { max-width: min(23em, 38vw); font-size: clamp(19px, min(1.6vw, 3.1svh), 30px); line-height: 1.42; text-wrap: pretty; }
 .track[data-live] .cue { visibility: hidden; opacity: 0; transition: opacity 420ms var(--bv-ease), transform 620ms var(--bv-out); }
@@ -44,19 +58,24 @@
 .talk > div { transition: opacity 360ms var(--bv-ease); }
 .track[data-away="true"]:not([data-still]) .talk > div { opacity: 0; }
 
+/* The first words make room for the question, also where the screen is so low that they would still be there. */
+.track[data-live]:not([data-still]) .intro { transition: opacity 200ms var(--bv-ease); }
+.track[data-asked="true"]:not([data-still]) .intro:not(:focus-within) { opacity: 0; }
+
 /* Still pictures instead of the walk: calm motion, little data, or pictures that never came. */
 .track[data-still] { height: auto; }
 .track[data-still] .stage { position: relative; }
-.track[data-still] .stage canvas, .track[data-still] .stage i { display: none; }
+.track[data-still] .view, .track[data-still] .stage i { display: none; }
 .track[data-still] .talk { --seat: url(/walk/night-seat.webp); position: relative; top: 0; height: 100svh; background: var(--seat) 62% 100% / cover no-repeat; }
 :global(:root[data-theme="light"]) .track[data-still] .talk { --seat: url(/walk/day-seat.webp); }
 @media (prefers-color-scheme: light) { :global(:root[data-theme="system"]) .track[data-still] .talk { --seat: url(/walk/day-seat.webp); } }
 .track[data-still] .talk > div { position: static; }
 .track[data-still] .cue, .track[data-still] .cue span { visibility: visible !important; opacity: 1 !important; transform: none !important; }
 
-/* ── The report is written on the sheet of paper the camera came to rest on, so its ink is dark in both themes. ── */
+/* ── The report is written on the sheet of paper the camera came to rest on, so its ink is dark in both themes. ──
+   It reaches two pixels over both neighbours: at some zoom levels a gap opened there and the dark wall showed as a line. */
 .report { --bv-t1: #0E1714; --bv-t2: #36433D; --bv-t3: #45524B; --good: #0C5A3F; --fix: #6E4700; --rule: rgba(14, 23, 20, .17);
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 25vw, 420px); margin-top: -44svh; padding: 0 var(--pad) 14svh; background: linear-gradient(transparent 44svh, var(--sheet) 44svh); color: var(--bv-t1); }
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 25vw, 420px); margin: -24svh 0 -2px; padding: 0 var(--pad) calc(14svh + 2px); background: linear-gradient(transparent calc(24svh - 2px), var(--sheet) calc(24svh - 2px)) no-repeat; color: var(--bv-t1); }
 .track[data-still] + .report { margin-top: 0; background: var(--sheet); }
 .words { padding: 9svh clamp(36px, 5vw, 96px) 0 0; }
 .small { font-size: 17px; line-height: 1.4; color: var(--bv-t3); }
@@ -92,10 +111,10 @@
 .room i { position: absolute; inset: 0; background: var(--room) 100% 100% / cover no-repeat; }
 .room h2, .room p, .room a { position: relative; }
 .room p { max-width: 21em; margin-top: -4px; font-size: clamp(18px, 1.5vw, 23px); line-height: 1.45; color: var(--on-wall); text-wrap: pretty; }
-.rooms[data-live="true"] { height: 370svh; }
+.rooms[data-live="true"] { height: 310svh; }
 .rooms[data-live="true"] .corner { position: sticky; top: 0; height: 100svh; overflow: hidden; background: var(--bv-wall); }
 /* The first room opens out of the sheet of paper above it. */
-.rooms[data-live="true"] { background: linear-gradient(var(--sheet) 100svh, var(--bv-wall) 100svh); }
+.rooms[data-live="true"] { background: linear-gradient(var(--sheet) 100svh, var(--bv-wall) 100svh) no-repeat; }
 @supports (animation-timeline: view()) {
   .rooms[data-live="true"] { view-timeline: --rooms block; }
   .rooms[data-live="true"] .corner { animation: open linear both; animation-timeline: --rooms; animation-range: entry 10% entry 100%; }
@@ -123,7 +142,10 @@
 }
 @media (max-width: 700px) {
   .page { --pad: 20px; }
-  .nav { padding-block: 16px; }
+  .nav { min-height: 64px; }
+  .side { gap: 16px; }
+  .nav[data-state="back"] .quick { display: none; }
+  .hint { position: static; margin-top: 14px; }
   .links { display: none; }
   .picture img, .stage canvas { object-position: 50% 100%; }
   .intro { padding-top: 76px; }
@@ -132,7 +154,7 @@
   .lede { margin: 14px 0 16px; font-size: 17px; }
   .start, .see { width: 100%; justify-content: center; }
   .fine { max-width: none; }
-  .talk > div { gap: 10px; padding-top: 9svh; }
+  .talk > div { gap: 10px; padding-top: max(9svh, 76px); }
   .talk h2 { font-size: clamp(30px, 9.4vw, 44px); }
   .talk p { font-size: clamp(16px, 2.15svh, 19px); }
   .track[data-still] .talk { --seat: url(/walk/night-m-seat.webp); background-position: 50% 100%; }
@@ -154,4 +176,20 @@
 @media (min-width: 1024px) and (max-height: 800px) {
   .intro { padding-top: 70px; } .intro h1 { font-size: min(7.2vw, 11.4svh); }
   .intro .lede { max-width: 46vw; } .intro .start, .intro .see { height: 48px; padding: 0 20px; font-size: 17px; }
+}
+
+/* Small phones, and phones on their side: less of everything, so the words stay clear of the chairs. */
+@media (max-width: 700px) and (max-height: 720px) {
+  .intro { padding-top: 66px; } .intro h1 { font-size: 46px; }
+  .intro .lede { margin: 10px 0 12px; font-size: 16px; line-height: 1.42; } .intro .start, .intro .see { height: 46px; } .intro .go { gap: 8px; }
+  .intro .fine, .intro .hint { display: none; }
+  .talk > div { padding-top: 70px; gap: 6px; } .talk h2 { font-size: 28px; } .talk p { font-size: 15px; }
+}
+@media (min-width: 700.02px) and (max-height: 500px) {
+  .nav, .nav[data-state="back"], .nav[data-state="slim"] { min-height: 56px; }
+  .intro { padding-top: 58px; } .intro h1 { font-size: 40px; }
+  .intro .lede { max-width: 34vw; margin: 8px 0 12px; font-size: 15px; line-height: 1.4; } .intro .start, .intro .see { height: 44px; padding: 0 16px; font-size: 16px; }
+  .intro .fine { display: none; } .intro .hint { top: calc(100svh - 40px); }
+  .talk > div { padding-top: 60px; gap: 4px; } .talk h2 { font-size: 26px; } .talk p { max-width: 36vw; font-size: 14px; line-height: 1.36; }
+  .room { gap: 10px; padding-bottom: 4svh; } .room h2 { font-size: 44px; } .room p { font-size: 16px; }
 }

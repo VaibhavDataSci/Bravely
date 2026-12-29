@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ArrowDown, ChevronDown } from 'lucide-react';
 import { CountUp } from '@/components/motion/CountUp';
 import { Seen } from '@/components/motion/Seen';
 import { Words } from '@/components/motion/Words';
@@ -39,6 +39,7 @@ export default function Landing() {
             <p className={`${styles.lede} bv-rise`} style={{ '--d': '420ms' }}>Sit down with an AI interviewer and answer out loud. See what you said, which words got in the way, and one thing to fix next.</p>
             <div className={styles.go}><StartButton /><SeeHow /></div>
             <p className={styles.fine}>We turn your voice into text and don’t keep the recording.</p>
+            <p className={styles.hint} aria-hidden="true">Scroll to step inside <ArrowDown size={18} /></p>
           </div>
           <section className={styles.talk} aria-label="An example question and answer">
             <div>

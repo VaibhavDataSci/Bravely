@@ -11,7 +11,7 @@ const ROOMS = [
   { room: 'peer', line: 'Bring a friend.', text: 'Send a link and take turns interviewing each other on a video call.', href: '/peer-practice', link: 'Peer rooms' },
   { room: 'solo', line: 'Your chair is ready.' },
 ];
-const EACH = 0.9; // screens of scrolling for each room
+const EACH = 0.7; // screens of scrolling for each room
 
 /** Four corners of the same place. They change in place as you scroll; without motion they are simply one under another. */
 export function Rooms() {
