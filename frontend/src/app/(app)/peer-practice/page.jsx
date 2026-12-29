@@ -1,19 +1,83 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Check, Copy, KeyRound, Link2, MessagesSquare, ShieldCheck, UserRoundCheck, UserRoundSearch, Video } from 'lucide-react';
+import { ArrowRight, Check, Copy, Link2, Search, UserRound } from 'lucide-react';
 import { ROOM_RE, newRoomCode, normaliseRoomCode } from '@/lib/rooms';
-
-const STEPS = [
-  { icon: Link2, title: 'Create a private room', body: 'You get a code and an invite link. Only people with the link can join.' },
-  { icon: UserRoundSearch, title: 'Invite a partner', body: 'A friend, classmate or colleague. Send the link however you like.' },
-  { icon: MessagesSquare, title: 'Take turns', body: 'One asks, one answers. Swap roles halfway so you both practise.' },
-];
+import { useLobby } from '@/lib/useLobby';
+import { useAuth } from '@/contexts/AuthContext';
+import { Avatar } from '@/components/Avatar';
+import { Scene } from '@/components/Scene';
+import { useStrangerGate } from '@/components/rooms/RoomPanel';
+import styles from '@/components/rooms/lobby.module.css';
 
 const ROLES = [
-  { icon: UserRoundCheck, title: 'Candidate', body: 'Answer out loud. Use the STAR shape: situation, task, action, result.' },
-  { icon: KeyRound, title: 'Interviewer', body: 'Ask one question at a time, follow up once, and note one strength and one fix.' },
+  { title: 'Interviewer', body: 'Ask one question, follow up once, then give one strength and one fix.' },
+  { title: 'Candidate', body: 'Answer out loud: situation, task, action, result.' },
 ];
+
+function copyFor({ status, online, search, match }) {
+  const alone = online <= 1;
+  const here = `${online} ${online === 1 ? 'person' : 'people'} here now`;
+  if (status === 'offline') return ["Can't reach the server", 'Trying again.'];
+  if (search === 'found') return [`Matched with ${match.partner.name}`, match.role === 'asks' ? 'You ask first. Opening the room.' : 'You answer first. Opening the room.'];
+  if (status !== 'ready' || online === null) return ['Connecting', ''];
+  if (search === 'searching') {
+    return ['Looking for a partner', alone ? 'You are the only one here right now. Stay on this page, or send an invite link.' : `${here}. Stay on this page.`];
+  }
+  if (alone) return ['Practise with someone you know', 'Nobody else is here right now. Send a link, or search and wait.'];
+  return [here, 'A live video interview with someone you don\'t know.'];
+}
+
+function FindPartner({ onInvite }) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const lobby = useLobby('peers');
+  const [guard, dialog] = useStrangerGate(user?.id);
+  const { status, online, search, match, error, find, cancel } = lobby;
+  const [title, sub] = copyFor(lobby);
+  const alone = online !== null && online <= 1;
+
+  useEffect(() => {
+    if (!match) return undefined;
+    const t = setTimeout(() => router.push(`/mock-room/${match.roomId}`), 2500);
+    return () => clearTimeout(t);
+  }, [match, router]);
+
+  return (
+    <>
+      <Scene room="peer" className={styles.scene}>
+        <h1 className="bv-scene-kicker">Peer practice</h1>
+        <h2 id="find-h" className="bv-scene-title" aria-live="polite">{title}</h2>
+        <p className="bv-scene-sub">{sub}</p>
+        {error && <p className="bv-scene-sub" role="alert">{error}</p>}
+        <div className="bv-scene-actions">
+          {search === 'idle' && (
+            <>
+              {/* With nobody online, a link to a friend is the way to a call today. */}
+              {alone && <button type="button" className="bv-btn bv-btn--primary" onClick={onInvite}><Link2 size={18} aria-hidden="true" /> Invite someone</button>}
+              <button type="button" className={`bv-btn ${alone ? 'bv-btn--secondary' : 'bv-btn--primary'}`} disabled={status !== 'ready'} onClick={() => guard(find)}>
+                <Search size={18} aria-hidden="true" /> Find a partner
+              </button>
+            </>
+          )}
+          {search === 'searching' && <button type="button" className="bv-btn bv-btn--secondary" onClick={cancel}>Cancel</button>}
+          {search === 'found' && (
+            <button type="button" className="bv-btn bv-btn--primary" onClick={() => router.push(`/mock-room/${match.roomId}`)}>
+              Enter room <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        {/* One picture above each chair: yours, and the one you are waiting for. */}
+        <div className={styles.seats} data-state={search} aria-hidden="true">
+          <span className={styles.seat}><Avatar name={user?.name} size={72} /></span>
+          <span className={styles.link} />
+          <span className={styles.seat} data-empty={!match}>{match ? <Avatar name={match.partner.name} size={72} /> : <UserRound size={28} strokeWidth={1.75} />}</span>
+        </div>
+      </Scene>
+      {dialog}
+    </>
+  );
+}
 
 export default function PeerPracticePage() {
   const router = useRouter();
@@ -21,8 +85,14 @@ export default function PeerPracticePage() {
   const [created, setCreated] = useState(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  const privateRef = useRef(null);
 
   const create = () => { setCreated(newRoomCode()); setCopied(false); };
+  const invite = () => {
+    if (!created) create();
+    privateRef.current.scrollIntoView({ block: 'nearest' });
+    privateRef.current.focus({ preventScroll: true });
+  };
   const inviteUrl = created ? `${window.location.origin}/mock-room/${created}` : '';
 
   const copy = async () => {
@@ -42,24 +112,19 @@ export default function PeerPracticePage() {
   };
 
   return (
-    <div className="bv-page">
-      <header>
-        <h1 className="bv-h1">Peer practice</h1>
-        <p className="bv-sub" style={{ marginTop: 6 }}>Practise a live mock interview with someone you know, over private video.</p>
-      </header>
+    <>
+      <FindPartner onInvite={invite} />
+      <div className="bv-page">
 
-      <div className="bv-grid bv-grid--2-1">
-        <section className="bv-card" aria-labelledby="create-h" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <span className="bv-icon-tile" style={{ '--tile': 'var(--bv-peer)' }}><Video size={20} aria-hidden="true" /></span>
-            <div>
-              <h2 id="create-h" className="bv-h2">Start a room</h2>
-              <p className="bv-caption">Up to 8 people. Camera and microphone required.</p>
-            </div>
+      <div className="bv-lobby" data-kind="peer">
+        <section ref={privateRef} tabIndex={-1} className="bv-paper" aria-labelledby="create-h" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div>
+            <h2 id="create-h" className="bv-h2">Private room</h2>
+            <p className="bv-caption">For people you know. Only those with the link can join.</p>
           </div>
 
           {!created ? (
-            <button type="button" className="bv-btn bv-btn--primary bv-btn--lg" style={{ alignSelf: 'flex-start' }} onClick={create}>
+            <button type="button" className="bv-btn bv-btn--secondary" style={{ alignSelf: 'flex-start' }} onClick={create}>
               Create a private room <ArrowRight size={16} aria-hidden="true" />
             </button>
           ) : (
@@ -87,7 +152,7 @@ export default function PeerPracticePage() {
           )}
         </section>
 
-        <section className="bv-card" aria-labelledby="join-h">
+        <section className="bv-paper" aria-labelledby="join-h">
           <h2 id="join-h" className="bv-h2" style={{ marginBottom: 4 }}>Join with a code</h2>
           <p className="bv-caption" style={{ marginBottom: 14 }}>Your partner can read it to you or send the link.</p>
           <form onSubmit={join} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -108,50 +173,16 @@ export default function PeerPracticePage() {
             <button type="submit" className="bv-btn bv-btn--secondary">Join room</button>
           </form>
         </section>
-      </div>
 
-      <section aria-labelledby="how-h">
-        <h2 id="how-h" className="bv-h2" style={{ marginBottom: 12 }}>How it works</h2>
-        <div className="bv-grid bv-grid--3">
-          {STEPS.map((s, i) => {
-            const Icon = s.icon;
-            return (
-              <div key={s.title} className="bv-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                  <span className="bv-icon-tile" style={{ width: 32, height: 32, borderRadius: 8 }}><Icon size={16} aria-hidden="true" /></span>
-                  <span className="bv-caption">Step {i + 1}</span>
-                </div>
-                <h3 className="bv-h2" style={{ fontSize: 15 }}>{s.title}</h3>
-                <p className="bv-sub" style={{ marginTop: 4 }}>{s.body}</p>
-              </div>
-            );
-          })}
-        </div>
+      <section className="bv-paper" aria-labelledby="roles-h">
+        <h2 id="roles-h" className="bv-h2" style={{ marginBottom: 12 }}>Who does what</h2>
+        <ul className={styles.who}>
+          {ROLES.map((r) => <li key={r.title}><b>{r.title}</b><span>{r.body}</span></li>)}
+          <li><b>Direct video</b><span>Video goes straight between browsers. Bravely connects you and does not record peer calls.</span></li>
+        </ul>
       </section>
-
-      <div className="bv-grid bv-grid--2-1">
-        <section className="bv-card" aria-labelledby="roles-h">
-          <h2 id="roles-h" className="bv-h2" style={{ marginBottom: 14 }}>Roles</h2>
-          <div className="bv-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-            {ROLES.map((r) => {
-              const Icon = r.icon;
-              return (
-                <div key={r.title} style={{ display: 'flex', gap: 12 }}>
-                  <span className="bv-icon-tile" style={{ width: 36, height: 36, borderRadius: 9, '--tile': 'var(--bv-peer)' }}><Icon size={17} aria-hidden="true" /></span>
-                  <div><h3 className="bv-h2" style={{ fontSize: 15 }}>{r.title}</h3><p className="bv-sub" style={{ marginTop: 2 }}>{r.body}</p></div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-        <section className="bv-card" aria-labelledby="safe-h">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <ShieldCheck size={18} aria-hidden="true" style={{ color: 'var(--bv-success)' }} />
-            <h2 id="safe-h" className="bv-h2">Private by design</h2>
-          </div>
-          <p className="bv-sub">Video goes directly between browsers. Bravely only connects you and does not record peer calls.</p>
-        </section>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
