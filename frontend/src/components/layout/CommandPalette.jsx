@@ -1,8 +1,9 @@
 "use client";
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { FileText, Mic, MoonStar, Play, Search, Settings, User } from 'lucide-react';
 import { PRIMARY_NAV, SECONDARY_NAV } from './navConfig';
+import { leaveBy } from '@/lib/leaveGuard';
 import { getThemePref, setThemePref } from '@/lib/theme';
 
 const NEXT_THEME = { system: 'dark', dark: 'light', light: 'system' };
@@ -10,20 +11,24 @@ const NEXT_THEME = { system: 'dark', dark: 'light', light: 'system' };
 /** Cmd/Ctrl+K palette: jump anywhere or run a common action from the keyboard. */
 export function CommandPalette({ open, onClose }) {
   const router = useRouter();
+  const pathname = usePathname();
   const uid = useId();
   const inputRef = useRef(null);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
 
-  const commands = useMemo(() => [
-    { group: 'Actions', label: 'Start an interview', hint: 'Pick role and round', icon: Play, run: () => router.push('/solo-select') },
-    { group: 'Actions', label: 'Daily speaking practice', icon: Mic, run: () => router.push('/daily-practice') },
-    { group: 'Actions', label: 'Open latest report', icon: FileText, run: () => router.push('/report') },
+  const commands = useMemo(() => {
+    // The page that is already open has nowhere to go, so it does not ask about leaving either.
+    const go = (href) => { if (href !== pathname) leaveBy(() => router.push(href)); };
+    return [
+    { group: 'Actions', label: 'Start an interview', hint: 'Pick role and round', icon: Play, run: () => go('/solo-select') },
+    { group: 'Actions', label: 'Daily speaking practice', icon: Mic, run: () => go('/daily-practice') },
+    { group: 'Actions', label: 'Open latest report', icon: FileText, run: () => go('/report') },
     { group: 'Actions', label: 'Switch theme', hint: 'System, dark, light', icon: MoonStar, run: () => setThemePref(NEXT_THEME[getThemePref()]) },
-    ...[...PRIMARY_NAV, ...SECONDARY_NAV].map((n) => ({ group: 'Go to', label: n.label, icon: n.icon, run: () => router.push(n.href) })),
-    { group: 'Go to', label: 'Profile', icon: User, run: () => router.push('/profile') },
-    { group: 'Go to', label: 'Settings', icon: Settings, run: () => router.push('/settings') },
-  ], [router]);
+    ...[...PRIMARY_NAV, ...SECONDARY_NAV].map((n) => ({ group: 'Go to', label: n.label, icon: n.icon, run: () => go(n.href) })),
+    { group: 'Go to', label: 'Profile', icon: User, run: () => go('/profile') },
+    { group: 'Go to', label: 'Settings', icon: Settings, run: () => go('/settings') },
+  ]; }, [router, pathname]);
 
   const q = query.trim().toLowerCase();
   const results = q ? commands.filter((c) => c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q)) : commands;
