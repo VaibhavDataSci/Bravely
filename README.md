@@ -55,6 +55,7 @@ Server (`server/.env`, see `server/.env.example`):
 | `APP_URL` | with email | Where the web app lives, for links in emails. Defaults to the first `CORS_ORIGINS`. |
 | `REPORTS_EMAIL` | no | Gets a short email when somebody is reported. |
 | `CODE_RUNNER_URL` | for Java and C++ | A Piston-compatible sandbox. Without it, only Python and JavaScript run, inside the browser. |
+| `VOICE_URL` | no | The small service in `voice/` that speaks the AI's live questions. Without it, the browser's own voice reads them, and some browsers have none. |
 
 Frontend (`frontend/.env.local`): `NEXT_PUBLIC_API_URL` is the API base URL. It is baked into the
 browser bundle at build time.

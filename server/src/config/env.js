@@ -41,6 +41,9 @@ export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 // User code never runs inside this server.
 export const CODE_RUNNER_URL = (process.env.CODE_RUNNER_URL || '').replace(/\/$/, '');
 
+// Optional. voice/server.py, which speaks the AI's live questions in the interviewers' own voices. Without it the browser's voice is used.
+export const VOICE_URL = (process.env.VOICE_URL || '').replace(/\/$/, '');
+
 export const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:3000')
   .split(',')
   .map((origin) => origin.trim())
