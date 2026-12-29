@@ -1,66 +1,75 @@
 "use client";
 import { useRouter } from 'next/navigation';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AlertCircle, ArrowRight, Check, Clock, Mic, RotateCcw, Square, Video, VideoOff, Volume2, X } from 'lucide-react';
+import { ArrowRight, RotateCcw, Video, VideoOff, Volume2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRecorder, audioForm } from '@/lib/useRecorder';
-import { InterviewerOrb } from '@/components/practice/InterviewerOrb';
-import { rememberProgress } from '@/lib/celebrate';
+import { AnswerBar } from '@/components/practice/AnswerBar';
+import { InterviewerChoice } from '@/components/practice/InterviewerChoice';
+import { Words } from '@/components/motion/Words';
+import { InterviewerStage } from '@/components/practice/InterviewerStage';
+import { SelfView } from '@/components/practice/SelfView';
+import { SessionNotice } from '@/components/practice/SessionNotice';
+import { markFillers, PACE_WORDS } from '@/lib/coaching';
+import { savedInterviewer } from '@/lib/interviewers';
+import { askNext, writtenQuestions } from '@/lib/nextTurn';
+import { askedInOrder, judgeAndSave } from '@/lib/saveSession';
+import { greeting } from '@/lib/script';
+import { useInterviewerVoice } from '@/lib/useInterviewerVoice';
 import styles from './SoloSession.module.css';
 
-const questionBank = {
-  se: [
-    'Tell me about a challenging bug you fixed and how you approached it.',
-    'How do you handle performance bottlenecks in a web application?',
-    'Explain the difference between REST and GraphQL.',
-  ],
-  pm: [
-    'How do you prioritize features when there are conflicting requests?',
-    'Design an elevator system for a blind person.',
-    'Tell me about a product you love and how you would improve it.',
-  ],
-  da: [
-    'Explain p-value to a non-technical stakeholder.',
-    'Describe how you would find the top users by engagement and what you would check first.',
-    'How do you handle missing or corrupt data in a dataset?',
-  ],
-  hr: [
-    'Tell me about a time you failed and what you learned.',
-    'Where do you see your career in 5 years?',
-    'How do you handle conflicts with a team member?',
-  ],
-  sd: [
-    'How would you design a system like Twitter from scratch?',
-    'Explain how a load balancer works and when you need one.',
-    'Can you explain the CAP theorem and the trade-offs involved?',
-  ],
+// How to shape each kind of answer, shown under the question.
+const HINTS = {
+  story: 'Say what was happening, what you did, and how it ended.',
+  explain: 'Give the short answer first, then one example.',
+  design: 'Start with the goal, then the main parts, then one trade-off.',
 };
 
+const TOTAL = 3;
 const DEFAULT_CONFIG = { role: 'Software Engineer', roleId: 'se', interviewRound: 'technical' };
-const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const messageFor = (err) => (err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
-const STATE_LABEL = { idle: 'Your turn', speaking: 'Interviewer speaking', listening: 'Listening', thinking: 'Thinking' };
+// The recording itself is the problem, so sending it again cannot help.
+const UNUSABLE = ['no_speech', 'too_short', 'too_large', 'no_file'];
 
-function SelfView() {
-  const videoRef = useRef(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let stream;
-    navigator.mediaDevices?.getUserMedia({ video: true }).then((s) => {
-      stream = s;
-      if (videoRef.current) videoRef.current.srcObject = s;
-    }).catch(() => setFailed(true));
-    return () => stream?.getTracks().forEach((t) => t.stop());
-  }, []);
-  if (failed) return null;
+async function microphoneAllowed() {
+  try { return (await navigator.permissions.query({ name: 'microphone' })).state === 'granted'; } catch { return false; }
+}
+
+/** Asks before throwing away an answer that is still being recorded. */
+function LeaveDialog({ onStay, onLeave }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.showModal?.(); }, []);
   return (
-    <div className={styles.cam}>
-      <video ref={videoRef} autoPlay playsInline muted aria-label="Your camera preview" />
-      <span className={styles.camTag}>You</span>
-    </div>
+    <dialog ref={ref} className={styles.dialog} aria-labelledby="leave-h" onCancel={onStay}>
+      <h2 id="leave-h">Leave while you’re recording?</h2>
+      <p>This answer hasn’t been sent, so it will be lost.</p>
+      <div>
+        <button type="button" className="bv-btn bv-btn--primary" onClick={onStay}>Keep recording</button>
+        <button type="button" className="bv-btn bv-btn--ghost" onClick={onLeave}>Leave without this answer</button>
+      </div>
+    </dialog>
   );
 }
+
+function Result({ answer }) {
+  const m = answer.metrics;
+  const short = answer.fluency?.score == null && answer.fluency?.reason;
+  return (
+    <section className={`${styles.result} bv-rise`} aria-label="Your answer in numbers">
+      <dl>
+        <div><dt>Words a minute</dt><dd>{m?.wpm || 'Not measured'}{m?.wpm > 0 && PACE_WORDS[m.pace] && <small>{PACE_WORDS[m.pace]}</small>}</dd></div>
+        <div><dt>Filler words</dt><dd>{m?.fillers?.counted ? `${m.fillers.counted} or more` : 'None heard'}</dd></div>
+        <div><dt>Long pauses</dt><dd>{m?.longPauses || 'None'}</dd></div>
+      </dl>
+      {short && <p>{short}</p>}
+    </section>
+  );
+}
+
+// How long the interviewer looks at the resume before asking about it.
+const LOOK_MS = 2600;
 
 export default function SoloSessionPage() {
   const router = useRouter();
@@ -80,255 +89,263 @@ export default function SoloSessionPage() {
   }, [config?.interviewRound, router]);
 
   const roleName = config.role || DEFAULT_CONFIG.role;
-  const questions = questionBank[config.roleId] || questionBank.se;
-
   const [qIndex, setQIndex] = useState(0);
-  // idle -> recording -> processing -> reviewed
+  // What the interviewer has asked so far: { reaction, question, kind }. Filled one at a time.
+  const [asked, setAsked] = useState([]);
+  // choose -> ask (only when the browser has not allowed the microphone yet) -> interview
+  const [stage, setStage] = useState('choose');
+  // idle -> recording -> processing -> reviewed, or unsent when the answer could not be uploaded
   const [phase, setPhase] = useState('idle');
   const [answers, setAnswers] = useState([]);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
   const [camOn, setCamOn] = useState(false);
-  const [time, setTime] = useState(0);
-  // The session starts on an explicit click: browsers only allow speech after a user gesture,
-  // and it gives people a moment to get ready.
-  const [begun, setBegun] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [interviewer, setInterviewer] = useState(() => savedInterviewer());
+  // A take that is recorded but not sent: the upload failed, or "Start again" was pressed.
+  const [heldTake, setHeldTake] = useState(null);
   const processRef = useRef(null);
   const recorder = useRecorder({ onAutoStop: (rec) => processRef.current?.(rec) });
+  const turn = asked[qIndex];
+  const question = turn?.question;
+
+  // Questions from the resume: the interviewer looks down at it first, and only then asks.
+  const [reading, setReading] = useState(false);
+  const [shownFor, setShownFor] = useState(-1);
+  const waitForLook = Boolean(turn?.fromResume) && shownFor !== qIndex;
+
+  const { say, stop: hush, speaking, face } = useInterviewerVoice(interviewer);
+
+  // Works out the next question. It is asked for as soon as an answer arrives, so it is usually ready before it is needed.
+  // If the AI cannot answer, the written question for this place is used and the interview goes on.
+  const prepared = useRef({ key: null, promise: null });
+  const prepare = useCallback((index, before, given) => {
+    const history = before.slice(0, index).flatMap((t, i) => [
+      { from: 'ai', text: t.question },
+      { from: 'me', text: given.find((a) => a.index === i)?.transcript || '(no answer)' },
+    ]);
+    const key = `${interviewer.id}|${index}|${history.at(-1)?.text ?? ''}`;
+    if (prepared.current.key !== key) {
+      const [written, kind] = writtenQuestions(config)[index];
+      const promise = index === 0 && config.opening ? Promise.resolve({ reaction: '', question: written, kind }) : askNext({
+        mode: 'interview', name: interviewer.name, role: roleName, history,
+        round: config.interviewRound, level: config.levelName || config.experienceLevel, context: config.interviewContext, useResume: config.useResume === true,
+      }).then((t) => (t ? { reaction: t.reaction, question: t.question, kind: t.answerKind, fromResume: t.fromResume === true } : { reaction: '', question: written, kind }));
+      prepared.current = { key, promise };
+    }
+    return prepared.current.promise;
+  }, [config, interviewer, roleName]);
 
   useEffect(() => {
-    if (!begun) return undefined;
-    const t = setInterval(() => setTime((x) => x + 1), 1000);
-    return () => clearInterval(t);
-  }, [begun]);
+    if (stage !== 'interview' || question) return undefined;
+    let gone = false;
+    prepare(qIndex, asked, answers).then((t) => { if (!gone) setAsked((list) => [...list.slice(0, qIndex), t]); });
+    return () => { gone = true; };
+  }, [stage, question, qIndex, asked, answers, prepare]);
 
-  // The interviewer reads each question aloud with the browser's voice. Optional: the text is always shown.
-  const speak = useCallback((text) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.98;
-    u.onstart = () => setSpeaking(true);
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(u);
-  }, []);
-
+  // The question is always on the screen too, so nothing is lost with the sound off.
   useEffect(() => {
-    if (!begun) return undefined;
-    speak(questions[qIndex]);
-    return () => { if (typeof window !== 'undefined') window.speechSynthesis?.cancel(); };
-  }, [begun, qIndex, questions, speak]);
+    if (stage !== 'interview' || !turn) return undefined;
+    // The eyes come up as the first word is said, so "reading" ends a moment after the question appears.
+    let up;
+    const show = () => { setShownFor(qIndex); up = setTimeout(() => setReading(false), 350); };
+    const look = turn.fromResume && (async () => { setReading(true); await new Promise((r) => { setTimeout(r, LOOK_MS); }); show(); });
+    say(...[qIndex === 0 && greeting(interviewer.name), turn.reaction, look, turn.question].filter(Boolean));
+    // A device without a voice must still get the question.
+    const late = look && setTimeout(show, 12000);
+    return () => { clearTimeout(late); clearTimeout(up); setReading(false); hush(); };
+  }, [stage, turn, qIndex, interviewer, say, hush]);
+
+  // Closing the tab would lose answers that are not in a report yet.
+  const unsaved = !saving && (answers.length > 0 || phase === 'recording' || phase === 'unsent');
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  const begin = async (person) => {
+    setInterviewer(person);
+    setStage(await microphoneAllowed() ? 'interview' : 'ask');
+  };
+
+  const askForMicrophone = async () => {
+    setAsking(true);
+    const ok = await recorder.prepare();
+    setAsking(false);
+    if (ok) setStage('interview');
+  };
 
   const processRecording = useCallback(async (rec) => {
     if (!rec) { setPhase('idle'); return; }
     setPhase('processing');
     setError(null);
+    setHeldTake(null);
     try {
       const result = await api('/api/ai/transcribe', { method: 'POST', body: audioForm(rec.blob) });
-      const answer = { index: qIndex, question: questions[qIndex], transcript: result.transcript, durationSec: rec.durationSec, metrics: result.metrics, fluency: result.fluency, notice: result.notice };
+      const answer = { index: qIndex, question, transcript: result.transcript, durationSec: rec.durationSec, metrics: result.metrics, fluency: result.fluency, take: result.take };
       // Re-recording a question replaces the earlier answer to it.
-      setAnswers((prev) => [...prev.filter((a) => a.index !== qIndex), answer].sort((a, b) => a.index - b.index));
+      const all = [...answers.filter((a) => a.index !== qIndex), answer].sort((a, b) => a.index - b.index);
+      setAnswers(all);
       setPhase('reviewed');
+      if (qIndex < TOTAL - 1) prepare(qIndex + 1, asked, all);
     } catch (err) {
       setError(messageFor(err));
-      setPhase('idle');
+      if (UNUSABLE.includes(err?.code)) { setPhase('idle'); return; }
+      setHeldTake(rec);
+      setPhase('unsent');
     }
-  }, [questions, qIndex]);
+  }, [question, qIndex, answers, asked, prepare]);
 
   useEffect(() => { processRef.current = processRecording; }, [processRecording]);
 
-  const toggleMic = async () => {
+  const startAnswer = async () => {
     setError(null);
-    if (phase === 'recording') return processRecording(await recorder.stop());
-    if (phase === 'processing') return;
-    window.speechSynthesis?.cancel();
-    setSpeaking(false);
-    const ok = await recorder.start();
-    if (ok) setPhase('recording');
+    setHeldTake(null);
+    hush();
+    if (await recorder.start()) setPhase('recording');
   };
 
-  const nextQuestion = () => { setPhase('idle'); setQIndex((i) => Math.min(i + 1, questions.length - 1)); };
+  const finishAnswer = async () => processRecording(await recorder.stop());
 
-  const endSession = async () => {
-    if (phase === 'recording') await recorder.stop();
-    window.speechSynthesis?.cancel();
-    if (!answers.length) return router.push('/solo-select');
+  const startAgain = async () => {
+    setHeldTake(await recorder.stop());
+    setPhase('idle');
+  };
+
+  const nextQuestion = () => { setPhase('idle'); setError(null); setQIndex((i) => Math.min(i + 1, TOTAL - 1)); };
+
+  const leave = async () => {
+    setLeaving(false);
+    if (phase === 'recording') { await recorder.stop(); setPhase('idle'); }
+    hush();
+    if (!answers.length) { router.push('/solo-select'); return; }
     setSaving(true);
     setError(null);
-    const transcript = answers.map((a) => a.transcript).join(' ');
-    const durationSec = Math.round(answers.reduce((s, a) => s + (a.durationSec || 0), 0));
+    const takes = answers.map((a) => a.take);
+    const question = askedInOrder(answers.map((a) => a.question));
     try {
-      // One judgement over the whole session. If the model is unavailable the session is still
-      // saved with measured metrics only, and the report says so.
-      let feedback = null;
-      try {
-        feedback = (await api('/api/ai/evaluate', { method: 'POST', body: { transcript, mode: 'interview', durationSec } })).feedback;
-      } catch { /* degraded: save without model feedback */ }
-      const { session, progress } = await api('/api/sessions', { method: 'POST', body: { transcript, mode: 'interview', topic: roleName, durationSec, feedback } });
-      rememberProgress(progress);
+      const id = await judgeAndSave({ takes, question, mode: 'interview', topic: roleName });
       await refreshUser();
-      router.push(`/report?id=${session.id}`);
+      router.push(`/report?id=${id}`);
     } catch (err) {
-      setError(`${messageFor(err)} Your answers are kept, so you can try finishing again.`);
+      setError(`${messageFor(err)} Your answers are still on this page, so you can try again.`);
       setSaving(false);
     }
   };
 
-  // Orb size follows the stage so the question never gets pushed off screen.
-  const stageRef = useRef(null);
-  const [orbSize, setOrbSize] = useState(240);
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return undefined;
-    const measure = () => {
-      const { width, height } = el.getBoundingClientRect();
-      setOrbSize(Math.round(Math.max(150, Math.min(320, width * 0.6, height * 0.42))));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   const recording = phase === 'recording';
   const processing = phase === 'processing';
-  const orbState = recording ? 'listening' : processing || saving ? 'thinking' : speaking ? 'speaking' : 'idle';
   const current = answers.find((a) => a.index === qIndex);
-  const isLast = qIndex === questions.length - 1;
-  const f = current?.fluency;
-  const m = current?.metrics;
+  const reviewed = Boolean(current) && !recording && !processing;
+  const isLast = qIndex === TOTAL - 1;
+  const limit = recorder.maxSeconds;
+  const micProblem = !recording && recorder.errorCode;
+
+  // What is happening, and what to do about it.
+  const [title, hint] = saving ? ['Preparing your report', 'This takes a few seconds']
+    : processing ? ['Writing down what you said', 'This takes a few seconds']
+      : recording ? ['Listening', recorder.seconds >= limit / 2 ? 'You can finish when you are ready' : 'Press when you are done']
+        : !question ? [`${interviewer.name} is thinking`, 'Your question is on its way']
+          : reading ? [`${interviewer.name} is reading your resume`, 'Your question is next']
+          : waitForLook ? [`${interviewer.name} is talking`, 'Your question is next']
+          : speaking ? [`${interviewer.name} is asking`, 'Press when you are ready'] : ['Your turn', 'Press and answer out loud'];
+  // Spoken by screen readers at useful moments, not every second.
+  const spokenTime = !recording ? '' : recorder.seconds >= limit - 15 ? '15 seconds left' : recorder.seconds >= limit / 2 ? 'One minute. You can finish when you are ready.' : '';
+
+  const header = (
+    <header className={styles.top}>
+      <strong>{roleName}</strong>
+      {stage === 'interview' && (
+        <span className={styles.count}>Question {qIndex + 1} of {TOTAL}</span>
+      )}
+      <div className={styles.right}>
+        {stage === 'interview' && (
+          <button type="button" className="bv-icon-btn" onClick={() => setCamOn((c) => !c)} aria-pressed={camOn} aria-label="Show my camera" title="Show my camera. Only you see it.">
+            {camOn ? <Video size={19} strokeWidth={1.75} aria-hidden="true" /> : <VideoOff size={19} strokeWidth={1.75} aria-hidden="true" />}
+          </button>
+        )}
+        <button type="button" className="bv-btn bv-btn--ghost" onClick={() => (recording ? setLeaving(true) : leave())} disabled={saving || processing}>
+          <X size={18} aria-hidden="true" /><span className={styles.wide}>{answers.length ? 'Finish early' : 'Leave'}</span>
+          <span className={`${styles.narrow} sr-only`}>{answers.length ? 'Finish early' : 'Leave'}</span>
+        </button>
+      </div>
+    </header>
+  );
+
+  const retry = { label: 'Try again', onClick: stage === 'ask' ? askForMicrophone : startAnswer, disabled: asking };
+  let screen = null;
+  if (stage === 'choose') screen = <InterviewerChoice questionCount={TOTAL} onStart={begin} />;
+  else if (micProblem) screen = <SessionNotice kind={micProblem} primary={retry} secondary={{ label: 'Leave', onClick: leave }} />;
+  else if (stage === 'ask') {
+    screen = <SessionNotice kind="ask" primary={{ label: 'Turn on microphone', onClick: askForMicrophone, disabled: asking }} secondary={{ label: 'Not now', onClick: () => setStage('choose') }} />;
+  } else if (phase === 'unsent' && heldTake) {
+    screen = (
+      <SessionNotice
+        kind="unsent"
+        body={`${error} Your ${clock(heldTake.durationSec)} answer is still on this page, so you don’t need to say it again.`}
+        primary={{ label: 'Send again', onClick: () => processRecording(heldTake) }}
+        secondary={{ label: 'Record a new answer', onClick: () => { setHeldTake(null); setError(null); setPhase(current ? 'reviewed' : 'idle'); } }}
+      />
+    );
+  }
+  if (screen) return <div className={styles.root}>{header}<main className={styles.plain}>{screen}</main></div>;
 
   return (
     <div className={styles.root}>
-      <header className={styles.top}>
-        <div className={styles.brand}>
-          <strong>{roleName}</strong><span>· AI interview</span>
-        </div>
-        <div className={styles.steps} aria-label={`Question ${qIndex + 1} of ${questions.length}`}>
-          <div className={styles.stepBars} aria-hidden="true">
-            {questions.map((q, i) => (
-              <span key={q} data-state={answers.some((a) => a.index === i) ? 'done' : i === qIndex ? 'current' : 'todo'} />
-            ))}
-          </div>
-          <span>{qIndex + 1}/{questions.length}</span>
-        </div>
-        <div className={styles.right}>
-          <span className={styles.timer} aria-label={`Session time ${fmt(time)}`}><Clock size={13} aria-hidden="true" />{fmt(time)}</span>
-          <button type="button" className="bv-icon-btn" onClick={() => setCamOn((c) => !c)} aria-pressed={camOn} aria-label={camOn ? 'Turn camera off' : 'Turn camera on'} title={camOn ? 'Turn camera off' : 'Show yourself (optional)'}>
-            {camOn ? <Video size={18} aria-hidden="true" /> : <VideoOff size={18} aria-hidden="true" />}
-          </button>
-          <button type="button" className="bv-btn bv-btn--ghost bv-btn--sm" onClick={endSession} disabled={saving}>
-            <X size={15} aria-hidden="true" /> <span className="bv-hide-sm">{answers.length ? 'End' : 'Leave'}</span>
-          </button>
-        </div>
-      </header>
-
-      <div className={styles.body}>
-        <main className={styles.stage} ref={stageRef}>
-          <div className={styles.orbWrap}>
-            <InterviewerOrb state={orbState} level={recorder.level} size={orbSize} />
-          </div>
-          <span className={styles.state} data-state={orbState} role="status" aria-live="polite">
-            <i aria-hidden="true" />
-            {!begun ? 'Ready when you are' : recording ? `${STATE_LABEL.listening} · ${fmt(recorder.seconds)}` : saving ? 'Preparing your report…' : processing ? 'Transcribing your answer…' : STATE_LABEL[orbState]}
-          </span>
-          {!begun ? (
-            <div className={styles.intro}>
-              <h1 className={styles.question}>{roleName} interview</h1>
-              <p className={styles.hint}>{questions.length} questions · about {questions.length * 2} minutes · the interviewer reads each question aloud</p>
-              <ul className={styles.prep}>
-                <li><Check size={15} aria-hidden="true" /> Find a quiet spot</li>
-                <li><Check size={15} aria-hidden="true" /> Allow your microphone when asked</li>
-                <li><Check size={15} aria-hidden="true" /> Answer out loud for 60 to 90 seconds</li>
-              </ul>
-              <button type="button" className="bv-btn bv-btn--primary bv-btn--lg" onClick={() => setBegun(true)}>
-                Start interview <ArrowRight size={16} aria-hidden="true" />
-              </button>
+      {header}
+      <main className={styles.main} data-reviewed={reviewed}>
+        <InterviewerStage
+          person={interviewer} face={face} level={recorder.level} wide className={styles.face}
+          paper={Boolean(turn?.fromResume) && !recording && (reading || speaking)}
+          mode={recording ? 'listening' : reading ? 'reading' : processing || saving || !question ? 'thinking' : speaking ? 'speaking' : 'idle'}
+        />
+        {camOn && <SelfView className={styles.cam} offClassName={styles.camOff} />}
+        <div className={styles.words}>
+          {turn?.reaction && !reviewed && <p key={`r${qIndex}`} className={`${styles.reaction} bv-rise`}>{turn.reaction}</p>}
+          {question && !waitForLook ? <h1 key={question} data-long={question.length > 72}><Words text={question} delay={turn.reaction ? 420 : 80} /></h1> : <p className={styles.waiting}>One moment.</p>}
+          {reviewed ? (
+            <div className={`${styles.said} bv-rise`} tabIndex={0} role="region" aria-label="What you said">
+              <h2>What you said</h2>
+              <p>{markFillers(current.transcript).map((s, i) => (s.kind === 'filler' ? <mark key={i} className="bv-sweep" style={{ '--d': `${Math.min(1600, 260 + i * 70)}ms` }}>{s.text}</mark> : s.text))}</p>
             </div>
           ) : (
             <>
-              <h1 className={styles.question}>{questions[qIndex]}</h1>
-              {phase === 'idle' && !current && <p className={styles.hint}>Take a breath, then press the mic and answer out loud.</p>}
+              <p key={`h${qIndex}`} className={`${styles.hint} bv-fadein`} style={{ '--d': question ? '900ms' : '0ms' }}>{!waitForLook && HINTS[turn?.kind]}</p>
+              {question && !waitForLook && !recording && !processing && (
+                <button type="button" className={styles.repeat} onClick={() => say(question)}><Volume2 size={18} aria-hidden="true" />Hear it again</button>
+              )}
             </>
           )}
+        </div>
+      </main>
 
-          {current && phase !== 'recording' && phase !== 'processing' && (
-            <section className={styles.review} aria-label="Your answer">
-              <div className={styles.reviewTop}>
-                <div>
-                  <div className={styles.reviewScore}>{f?.score ?? '—'}</div>
-                  <div className="bv-caption">{f?.score != null ? `Likely ${f.range[0]}–${f.range[1]}` : 'Too short to score'}</div>
-                </div>
-                <div className={styles.reviewMetrics}>
-                  <span className="bv-badge">{m?.wpm ? `${m.wpm} wpm · ${m.pace}` : 'Pace not measured'}</span>
-                  <span className="bv-badge">{m ? `${m.fillers.counted}+ fillers` : '—'}</span>
-                  <span className="bv-badge">{m ? `${m.longPauses} long pauses` : '—'}</span>
-                </div>
-              </div>
-              {f?.score == null && f?.reason && <p className="bv-sub" style={{ marginTop: 8 }}>{f.reason}</p>}
-              <details className={styles.transcript}>
-                <summary>What you said</summary>
-                <p style={{ marginTop: 6 }}>{current.transcript}</p>
-              </details>
-            </section>
-          )}
-
-          {(error || recorder.error) && (
-            <div className={`bv-alert bv-alert--error ${styles.error}`} role="alert" style={{ display: 'flex', gap: 8 }}>
-              <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>{error || recorder.error}</span>
-            </div>
-          )}
-          {camOn && <SelfView />}
-        </main>
-
-        <aside className={styles.rail} aria-label="Session progress">
-          <h2 className={styles.railTitle}>This session</h2>
-          <ol className={styles.answers}>
-            {questions.map((q, i) => {
-              const a = answers.find((x) => x.index === i);
-              return (
-                <li key={q} className={styles.answer} data-pending={!a}>
-                  <span className={styles.qnum}>{a ? <Check size={12} aria-hidden="true" /> : i + 1}</span>
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={q}>{q}</span>
-                  <b>{a ? (a.fluency?.score ?? '—') : ''}</b>
-                </li>
-              );
-            })}
-          </ol>
-          <div className={styles.tip}>
-            <strong>Shape your answer</strong>
-            Situation, what you did, and the result. Aim for 60 to 90 seconds.
+      <footer className={styles.panel}>
+        {heldTake && phase === 'idle' && (
+          <p className={styles.toast} role="status">Recording removed<button type="button" onClick={() => processRecording(heldTake)}>Send it instead</button></p>
+        )}
+        <span className="sr-only" role="status">{spokenTime}</span>
+        {reviewed ? (
+          <div className={styles.done}>
+            {error ? <p className={styles.error} role="alert">{error}</p> : <Result answer={current} />}
+            <button type="button" className="bv-btn bv-btn--ghost" onClick={startAnswer} disabled={saving}><RotateCcw size={18} aria-hidden="true" />Say it again</button>
+            {isLast
+              ? <button type="button" className="bv-btn bv-btn--primary" onClick={leave} disabled={saving}>{saving ? 'Preparing your report' : <>See my report <ArrowRight size={20} aria-hidden="true" /></>}</button>
+              : <button type="button" className="bv-btn bv-btn--primary" onClick={nextQuestion} disabled={saving}>Next question <ArrowRight size={20} aria-hidden="true" /></button>}
           </div>
-          <p className={styles.notice}>Scores are practice estimates from speech-to-text and AI, not a hiring assessment. Filler words are often undercounted.</p>
-        </aside>
-      </div>
-
-      <footer className={styles.dock} hidden={!begun}>
-        <div className={styles.side}>
-          <button type="button" className="bv-btn bv-btn--ghost" onClick={() => speak(questions[qIndex])} disabled={recording || processing}>
-            <Volume2 size={16} aria-hidden="true" /> <span className={styles.sideLabel}>Repeat question</span>
-          </button>
-        </div>
-        <button
-          type="button"
-          className={styles.mic}
-          data-recording={recording}
-          onClick={toggleMic}
-          disabled={processing || saving}
-          aria-pressed={recording}
-          aria-label={recording ? 'Stop and submit your answer' : current ? 'Record your answer again' : 'Start answering'}
-        >
-          {recording ? <Square size={22} fill="currentColor" aria-hidden="true" /> : current ? <RotateCcw size={24} aria-hidden="true" /> : <Mic size={26} aria-hidden="true" />}
-        </button>
-        <div className={styles.side}>
-          {current && !recording && !processing && (isLast
-            ? <button type="button" className="bv-btn bv-btn--primary" onClick={endSession} disabled={saving}>{saving ? 'Saving…' : <>Finish <ArrowRight size={16} aria-hidden="true" /></>}</button>
-            : <button type="button" className="bv-btn bv-btn--primary" onClick={nextQuestion}><span className={styles.sideLabel}>Next question</span> <ArrowRight size={16} aria-hidden="true" /></button>)}
-        </div>
+        ) : (
+          <AnswerBar
+            recorder={recorder} recording={recording} disabled={!question || waitForLook || processing || saving || recorder.status === 'requesting'}
+            onPress={recording ? finishAnswer : startAnswer} startLabel="Start answer" stopLabel="Finish answer" title={title} hint={hint}
+            problem={error && <p className={styles.error} role="alert">{error}</p>}
+          >
+            {recording && <button type="button" className={`bv-btn bv-btn--ghost ${styles.again}`} onClick={startAgain}><RotateCcw size={18} aria-hidden="true" /> Start again</button>}
+          </AnswerBar>
+        )}
       </footer>
+      {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={leave} />}
     </div>
   );
 }

@@ -7,17 +7,30 @@ const PREFERRED_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'a
 const pickMimeType = () =>
   (typeof MediaRecorder !== 'undefined' && PREFERRED_TYPES.find((t) => MediaRecorder.isTypeSupported(t))) || '';
 
+// Echo cancellation and noise suppression help transcription accuracy.
+const AUDIO = { echoCancellation: true, noiseSuppression: true, channelCount: 1 };
+
+const ERRORS = {
+  unsupported: 'This browser cannot record audio. Try a recent Chrome, Edge, Firefox or Safari.',
+  blocked: 'Microphone access is blocked. Allow it in your browser settings, then try again.',
+  missing: 'No microphone found. Connect one and try again.',
+  failed: 'Could not start the microphone. Please try again.',
+};
+const codeFor = (err) => (err?.name === 'NotAllowedError' ? 'blocked' : err?.name === 'NotFoundError' ? 'missing' : 'failed');
+const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined';
+
 /**
  * Records microphone audio one answer at a time.
  * status: idle | requesting | recording | error
+ * errorCode: unsupported | blocked | missing | failed, for screens that explain the problem themselves.
  * stop() resolves with { blob, durationSec } (or null if nothing was recorded).
  */
-export function useRecorder({ onAutoStop } = {}) {
+export function useRecorder({ onAutoStop, maxSeconds = MAX_SECONDS } = {}) {
   // Called with the recording when it ends by itself at the time limit, not through stop().
   const onAutoStopRef = useRef(onAutoStop);
   useEffect(() => { onAutoStopRef.current = onAutoStop; });
   const [status, setStatus] = useState('idle');
-  const [error, setError] = useState(null);
+  const [errorCode, setErrorCode] = useState(null);
   const [seconds, setSeconds] = useState(0);
   // Live input loudness 0..1 for a level meter, so users can see the mic is hearing them.
   const [level, setLevel] = useState(0);
@@ -48,19 +61,30 @@ export function useRecorder({ onAutoStop } = {}) {
     recorder.stop();
   }), []);
 
+  /** Asks for the microphone without recording, so the browser's question comes before the interview. */
+  const prepare = useCallback(async () => {
+    setErrorCode(null);
+    if (!canRecord()) { setErrorCode('unsupported'); return false; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO });
+      stream.getTracks().forEach((t) => t.stop());
+      return true;
+    } catch (err) {
+      setErrorCode(codeFor(err));
+      return false;
+    }
+  }, []);
+
   const start = useCallback(async () => {
-    setError(null);
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    setErrorCode(null);
+    if (!canRecord()) {
       setStatus('error');
-      setError('This browser cannot record audio. Try a recent Chrome, Edge, Firefox or Safari.');
+      setErrorCode('unsupported');
       return false;
     }
     setStatus('requesting');
     try {
-      // Echo cancellation and noise suppression help transcription accuracy.
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-      });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO });
       streamRef.current = stream;
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -103,30 +127,26 @@ export function useRecorder({ onAutoStop } = {}) {
       timerRef.current = setInterval(() => {
         const s = Math.floor((Date.now() - startedAtRef.current) / 1000);
         setSeconds(s);
-        if (s >= MAX_SECONDS && recorder.state !== 'inactive') recorder.stop();
+        if (s >= maxSeconds && recorder.state !== 'inactive') recorder.stop();
       }, 250);
       setStatus('recording');
       return true;
     } catch (err) {
       release();
       setStatus('error');
-      setError(
-        err?.name === 'NotAllowedError'
-          ? 'Microphone access is blocked. Allow it in your browser settings, then try again.'
-          : err?.name === 'NotFoundError'
-            ? 'No microphone found. Connect one and try again.'
-            : 'Could not start the microphone. Please try again.'
-      );
+      setErrorCode(codeFor(err));
       return false;
     }
-  }, [release]);
+  }, [release, maxSeconds]);
 
   useEffect(() => () => {
+    // Leaving the page throws the recording away. It must not be sent as an answer.
+    onAutoStopRef.current = null;
     release();
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
   }, [release]);
 
-  return { status, error, seconds, level, start, stop, maxSeconds: MAX_SECONDS };
+  return { status, error: errorCode && ERRORS[errorCode], errorCode, seconds, level, prepare, start, stop, maxSeconds };
 }
 
 const extensionFor = (type = '') => (type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm');

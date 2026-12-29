@@ -1,0 +1,14 @@
+.notice { width: 100%; max-width: 560px; margin: auto; padding: 8px 20px 48px; }
+.text > svg { display: block; margin-bottom: 18px; color: var(--bv-brand); }
+.text h1 { font-size: clamp(32px, 3.2vw, 42px); font-weight: 600; line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+.text p { margin-top: 12px; font-size: 17px; color: var(--bv-t2); }
+.text ol { display: grid; gap: 12px; margin-top: 18px; list-style: none; font-size: 17px; line-height: 1.45; }
+.text li { display: flex; gap: 12px; }
+.text li svg { flex: none; margin-top: 2px; color: var(--bv-t2); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
+.actions button { height: 54px; padding: 0 24px; border-radius: 10px; font-size: 18px; }
+@media (max-width: 700px) {
+  .notice { display: flex; flex-direction: column; flex: 1; margin: 0; padding-bottom: 24px; }
+  .text { margin: auto 0; }
+  .actions { display: grid; gap: 6px; }
+}
