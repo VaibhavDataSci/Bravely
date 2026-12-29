@@ -1,0 +1,21 @@
+/* Whose turn it is, and the voice that is heard. Nothing here looks like a button, because nothing has to be pressed to speak. */
+.bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: clamp(16px, 2.2cqw, 34px); min-height: 112px; padding: 20px clamp(24px, 4cqw, 88px); background: var(--bv-s1); }
+.mic { flex: none; color: var(--bv-t3); transition: color var(--bv-mid, 240ms) var(--bv-ease); }
+.bar[data-listening="true"] .mic { color: var(--bv-brand); }
+.say { flex: none; width: 18.5em; }
+.say b { display: block; font-size: 22px; font-weight: 600; line-height: 1.3; }
+.say span { font-size: 16px; color: var(--bv-t2); }
+.line { display: flex; flex: 1; align-items: center; justify-content: space-between; min-width: 0; height: 60px; }
+.line i { width: 4px; height: 100%; border-radius: 3px; background: var(--bv-s4); }
+.line i[data-on="true"] { background: var(--bv-brand); }
+.time { min-width: 2.6em; font-size: 20px; color: var(--bv-t2); text-align: right; font-variant-numeric: tabular-nums; }
+.tools { display: flex; flex: none; align-items: center; gap: 8px; min-width: 9.6em; justify-content: flex-end; }
+.tools button { height: 48px; font-size: 16px; }
+
+@media (max-width: 767px) {
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; min-height: 0; padding: 12px 20px 14px; }
+  .say { width: auto; min-width: 0; } .say b { font-size: 18px; } .say span { font-size: 15px; }
+  .line { grid-column: 1 / -1; grid-row: 1; height: 34px; } .line i { width: 3px; }
+  .time { font-size: 17px; }
+  .tools { grid-column: 1 / -1; min-width: 0; min-height: 48px; }
+}
