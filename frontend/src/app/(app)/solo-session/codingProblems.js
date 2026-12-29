@@ -161,6 +161,8 @@ const roleTagWeights = {
 
 // ─── PICK PROBLEMS FOR A SESSION ─────────────────────────────────────────────
 export function getProblemsForSession(config, resume) {
+  const again = PROBLEMS.find((p) => p.id === config?.retry?.problemId);
+  if (again) return [again];
   const roleId = config?.roleId || 'swe';
   const level = config?.experienceLevel || 'mid';
   const preferredTags = roleTagWeights[roleId] || roleTagWeights.swe;
@@ -215,76 +217,46 @@ export const CODING_AI_MESSAGES = {
     "What data structure would you use here, and why?",
     "Can you explain your thought process before writing the solution?",
   ],
-  duringCoding: [
-    "I see you're working through it. Take your time.",
-    "Good progress. Keep going.",
-    "Interesting approach. Continue.",
+  passed: [
+    "All the tests pass. What is the time complexity, and how do you know?",
+    "That passes every test. Talk me through why it works.",
   ],
-  askOptimize: [
-    "This works, but can you optimize it? What's the current time complexity?",
-    "Good solution. Can you do it with less space?",
-    "Nice. What if the input was 10x larger — would your solution still work?",
-  ],
-  hintGentle: [
-    "Think about what data structure gives you O(1) lookups...",
-    "Have you considered using a two-pointer approach?",
-    "What if you sorted the input first?",
-  ],
-  goodSolution: [
-    "Excellent! That's an optimal solution.",
-    "Great job. Clean code and good complexity.",
-    "Very well done. Let's move to a harder problem.",
-  ],
-  wrongAnswer: [
-    "Hmm, some test cases are failing. Can you check your edge cases?",
-    "Close, but there's an issue. Think about empty inputs or duplicates.",
-    "Not quite right. Let me give you a hint...",
-  ],
-  followUp: [
-    "Good. Let's try a harder variant of this problem.",
-    "Now let me give you a follow-up challenge.",
-    "Excellent. Here's a more complex version.",
+  failed: [
+    "Some tests are failing. Compare what you returned with what was expected.",
+    "Not all the tests pass yet. Check the smallest inputs and any duplicates.",
   ],
 };
 
+// Order: how often candidates pick each language in coding interviews, Python first.
 export const LANGUAGES = [
-  // Frontend / General
-  { id: 'javascript', name: 'JavaScript', icon: 'JS', aliases: ['js','node','es6'], ext: '.js',
-    starter: 'function solve() {\n  // your code here\n}' },
-  { id: 'typescript', name: 'TypeScript', icon: 'TS', aliases: ['ts'], ext: '.ts',
-    starter: 'function solve(): void {\n  // your code here\n}' },
-  // Backend
-  { id: 'python', name: 'Python', icon: 'PY', aliases: ['py','python3'], ext: '.py',
-    starter: 'def solve():\n    # your code here\n    pass' },
-  { id: 'java', name: 'Java', icon: 'JV', aliases: ['jv'], ext: '.java',
-    starter: 'class Solution {\n    public static void main(String[] args) {\n        // your code here\n    }\n}' },
-  { id: 'csharp', name: 'C#', icon: 'C#', aliases: ['cs','dotnet','csharp'], ext: '.cs',
-    starter: 'using System;\n\npublic class Solution {\n    public static void Main(string[] args) {\n        // your code here\n    }\n}' },
-  { id: 'go', name: 'Go', icon: 'GO', aliases: ['golang'], ext: '.go',
-    starter: 'package main\n\nimport "fmt"\n\nfunc main() {\n    // your code here\n    fmt.Println("Hello")\n}' },
-  { id: 'rust', name: 'Rust', icon: 'RS', aliases: ['rs'], ext: '.rs',
-    starter: 'fn main() {\n    // your code here\n}' },
-  { id: 'php', name: 'PHP', icon: 'PH', aliases: ['php8'], ext: '.php',
-    starter: '<?php\n\nfunction solve() {\n    // your code here\n}\n\nsolve();' },
-  { id: 'ruby', name: 'Ruby', icon: 'RB', aliases: ['rb'], ext: '.rb',
-    starter: 'def solve()\n  # your code here\nend\n\nsolve()' },
-  // Systems
-  { id: 'c', name: 'C', icon: ' C', aliases: ['clang'], ext: '.c',
-    starter: '#include <stdio.h>\n\nint main() {\n    // your code here\n    return 0;\n}' },
-  { id: 'cpp', name: 'C++', icon: '++', aliases: ['cplusplus','cc'], ext: '.cpp',
-    starter: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    // your code here\n    return 0;\n}' },
-  { id: 'kotlin', name: 'Kotlin', icon: 'KT', aliases: ['kt'], ext: '.kt',
-    starter: 'fun main() {\n    // your code here\n}' },
-  { id: 'swift', name: 'Swift', icon: 'SW', aliases: ['ios'], ext: '.swift',
-    starter: 'import Foundation\n\nfunc solve() {\n    // your code here\n}\n\nsolve()' },
-  // Database
-  { id: 'sql', name: 'SQL', icon: 'SQ', aliases: ['mysql','postgres','sqlite'], ext: '.sql',
-    starter: '-- Write your SQL query below\nSELECT *\nFROM table_name\nWHERE condition;' },
-  // Advanced
-  { id: 'scala', name: 'Scala', icon: 'SC', aliases: ['sc'], ext: '.scala',
-    starter: 'object Solution {\n  def main(args: Array[String]): Unit = {\n    // your code here\n  }\n}' },
-  { id: 'dart', name: 'Dart', icon: 'DT', aliases: ['flutter'], ext: '.dart',
-    starter: 'void main() {\n  // your code here\n}' },
-  { id: 'r', name: 'R', icon: ' R', aliases: ['rlang'], ext: '.R',
-    starter: '# your code here\nsolve <- function() {\n  \n}\n\nsolve()' },
+  { id: 'python', name: 'Python', ext: '.py', starter: 'def solve():\n    # your code here\n    pass' },
+  { id: 'java', name: 'Java', ext: '.java', starter: 'class Solution {\n    public static void main(String[] args) {\n        // your code here\n    }\n}' },
+  { id: 'cpp', name: 'C++', ext: '.cpp', starter: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    // your code here\n    return 0;\n}' },
+  { id: 'javascript', name: 'JavaScript', ext: '.js', starter: 'function solve() {\n  // your code here\n}' },
+  { id: 'csharp', name: 'C#', ext: '.cs', starter: 'using System;\n\npublic class Solution {\n    public static void Main(string[] args) {\n        // your code here\n    }\n}' },
+  { id: 'go', name: 'Go', ext: '.go', starter: 'package main\n\nimport "fmt"\n\nfunc main() {\n    // your code here\n    fmt.Println("Hello")\n}' },
+  { id: 'typescript', name: 'TypeScript', ext: '.ts', starter: 'function solve(): void {\n  // your code here\n}' },
+  { id: 'c', name: 'C', ext: '.c', starter: '#include <stdio.h>\n\nint main() {\n    // your code here\n    return 0;\n}' },
+  { id: 'kotlin', name: 'Kotlin', ext: '.kt', starter: 'fun main() {\n    // your code here\n}' },
+  { id: 'swift', name: 'Swift', ext: '.swift', starter: 'import Foundation\n\nfunc solve() {\n    // your code here\n}\n\nsolve()' },
+  { id: 'rust', name: 'Rust', ext: '.rs', starter: 'fn main() {\n    // your code here\n}' },
+  { id: 'sql', name: 'SQL', ext: '.sql', starter: '-- Write your SQL query below\nSELECT *\nFROM table_name\nWHERE condition;' },
+  { id: 'ruby', name: 'Ruby', ext: '.rb', starter: 'def solve()\n  # your code here\nend\n\nsolve()' },
+  { id: 'php', name: 'PHP', ext: '.php', starter: '<?php\n\nfunction solve() {\n    // your code here\n}\n\nsolve();' },
+  { id: 'scala', name: 'Scala', ext: '.scala', starter: 'object Solution {\n  def main(args: Array[String]): Unit = {\n    // your code here\n  }\n}' },
+  { id: 'r', name: 'R', ext: '.R', starter: '# your code here\nsolve <- function() {\n  \n}\n\nsolve()' },
+  { id: 'dart', name: 'Dart', ext: '.dart', starter: 'void main() {\n  // your code here\n}' },
 ];
+
+// Languages a role is usually asked for. They come right after Python.
+const ROLE_LANGUAGES = {
+  fe: ['javascript', 'typescript'], fs: ['javascript', 'typescript'], uiux: ['javascript', 'typescript'], prod_des: ['javascript', 'typescript'],
+  mob: ['kotlin', 'swift', 'java', 'dart'], emb: ['c', 'cpp', 'rust'],
+  cloud: ['go'], devops: ['go'], sre: ['go'], cloudarch: ['go'], clouddevops: ['go'],
+  da: ['sql', 'r'], ds: ['r', 'sql'], de: ['sql', 'java', 'scala'], ba: ['sql'], mle: ['cpp'], aie: ['cpp'],
+};
+
+export function languagesFor(roleId) {
+  const first = ['python', ...(ROLE_LANGUAGES[roleId] || [])];
+  return [...first.map((id) => LANGUAGES.find((l) => l.id === id)), ...LANGUAGES.filter((l) => !first.includes(l.id))];
+}

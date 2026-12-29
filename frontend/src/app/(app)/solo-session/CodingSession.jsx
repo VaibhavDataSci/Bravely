@@ -1,481 +1,375 @@
 "use client";
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronDown, ChevronUp, Lightbulb, Play, ArrowRight, Send, SquareTerminal } from 'lucide-react';
-import { C } from '@/constants/theme';
-import { getProblemsForSession, CODING_AI_MESSAGES, LANGUAGES } from './codingProblems';
-import { InterviewerOrb } from '@/components/practice/InterviewerOrb';
+import { ArrowRight, Check, Lightbulb, Play, SendHorizontal, Volume2, VolumeX, X } from 'lucide-react';
+import { api } from '@/lib/api';
+import { guardLeaving } from '@/lib/leaveGuard';
+import { forgetDraft, keepDraft, takeDraft } from '@/lib/codingDraft';
+import { InterviewerStage } from '@/components/practice/InterviewerStage';
+import { useAuth } from '@/contexts/AuthContext';
+import { pieces } from '@/lib/highlight';
+import { savedInterviewer } from '@/lib/interviewers';
+import { inWords, resultToSave } from '@/lib/codingReport';
+import { canRun, createRunner } from '@/lib/runCode';
+import { CODING_LINES, greeting } from '@/lib/script';
+import { useInterviewerVoice } from '@/lib/useInterviewerVoice';
+import { CODING_AI_MESSAGES, getProblemsForSession, languagesFor } from './codingProblems';
+import base from './SoloSession.module.css';
 import s from './coding.module.css';
 
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const fmt = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-const diffClass = d => d === 'Easy' ? s.tagEasy : d === 'Hard' ? s.tagHard : s.tagMedium;
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+const QUICK = [
+  ['I would use a hash map', CODING_LINES.hashMap],
+  ['It is O(n) time and O(n) space', CODING_LINES.complexity],
+  ['Let me trace an example', CODING_LINES.trace],
+];
+const TABS = [['problem', 'Problem'], ['code', 'Code'], ['interviewer', 'Interviewer']];
 
-// Language color mapping for icons
-const LANG_COLORS = {
-  javascript: '#f7df1e', typescript: '#3178c6', python: '#3776ab', java: '#ed8b00',
-  csharp: '#68217a', go: '#00add8', rust: '#ce422b', php: '#777bb4', ruby: '#cc342d',
-  c: '#555555', cpp: '#00599c', kotlin: '#7f52ff', swift: '#f05138', sql: '#e38c00',
-  scala: '#dc322f', dart: '#0175c2', r: '#276dc3',
-};
+/** Shows `code` marks inside a problem text. */
+const Rich = ({ text }) => text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i}>{part}</code> : <Fragment key={i}>{part}</Fragment>));
 
-// Fuzzy match for language search
-const matchLang = (lang, query) => {
-  const q = query.toLowerCase();
-  return lang.name.toLowerCase().includes(q)
-    || lang.id.includes(q)
-    || (lang.aliases || []).some(a => a.includes(q));
-};
+function Editor({ code, lang, label, onChange }) {
+  // Tab indents. After Escape it moves on instead, so the keyboard is never stuck here.
+  const free = useRef(false);
+  const onKeyDown = (e) => {
+    const box = e.currentTarget;
+    const insert = (text) => { e.preventDefault(); box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end'); onChange(box.value); };
+    if (e.key === 'Escape') { free.current = true; return; }
+    if (e.key === 'Tab' && !e.shiftKey && !free.current) insert(lang === 'python' ? '    ' : '  ');
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      const line = box.value.slice(0, box.selectionStart).split('\n').at(-1);
+      insert(`\n${line.match(/^\s*/)[0]}${/[:{[(]\s*$/.test(line) ? (lang === 'javascript' ? '  ' : '    ') : ''}`);
+    }
+    if (e.key !== 'Shift') free.current = false;
+  };
+  return (
+    <div className={s.editor}>
+      <div className={s.lines} aria-hidden="true">{code.split('\n').map((_, i) => <span key={i}>{i + 1}</span>)}</div>
+      <div className={s.paper}>
+        <pre aria-hidden="true">{pieces(code, lang).map(([kind, text], i) => (kind ? <span key={i} data-kind={kind}>{text}</span> : text))}{'\n'}</pre>
+        <textarea value={code} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} aria-label={label} aria-describedby="editor-keys"
+          spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" wrap="off" />
+      </div>
+      <p id="editor-keys" className="sr-only">Tab indents. Press Escape, then Tab, to leave the editor.</p>
+    </div>
+  );
+}
+
+function Tests({ problem, lang, result }) {
+  return (
+    <>
+      {result?.error && <p className={s.broken}>{result.error}</p>}
+      <ol className={s.tests}>
+        {problem.testCases.map((t, i) => {
+          const r = result && !result.error ? result.tests[i] : null;
+          return (
+            <li key={i} data-state={r ? (r.pass ? 'pass' : 'fail') : undefined}>
+              <span key={r ? 'done' : 'wait'} className={`${s.mark} ${r ? 'bv-popin' : ''}`} style={{ '--i': i }}>{r ? (r.pass ? <Check size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />) : i + 1}<span className="sr-only">{r ? (r.pass ? 'Passed' : 'Failed') : 'Not run'}</span></span>
+              <div>
+                <code>{t.input}</code>
+                <p>Expected <code>{inWords(t.expected, lang)}</code>{r && !r.pass && (r.error ? <span className={s.wrong}>{r.error}</span> : <span className={s.wrong}>You returned <code>{r.got}</code></span>)}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {result?.logs.length > 0 && <><h3>Printed</h3><pre className={s.logs}>{result.logs.join('\n')}</pre></>}
+    </>
+  );
+}
 
 export default function CodingSession({ config, resume }) {
   const router = useRouter();
-  const [problems, setProblems] = useState([]);
-  const [idx, setIdx] = useState(0);
-  const [lang, setLang] = useState('javascript');
-  const [code, setCode] = useState('');
-  const [output, setOutput] = useState([]);
-  const [time, setTime] = useState(0);
-  const [aiState, setAiState] = useState('intro');
-  const [aiMsg, setAiMsg] = useState('');
+  const [interviewer] = useState(() => savedInterviewer());
+  const [problems] = useState(() => getProblemsForSession(config, resume));
+  const [opening] = useState(() => [pick(CODING_AI_MESSAGES.intro), pick(CODING_AI_MESSAGES.askApproach)]);
+  const languages = languagesFor(config?.roleId);
+  const { user, refreshUser } = useAuth();
+  // Browser Back leaves without asking, so this tab keeps the code and puts it back when the same round opens again.
+  const round = `${user?.id}:${problems.map((p) => p.id).join(',')}`;
+  const [kept] = useState(() => takeDraft(round));
+  const { say, stop: hush, speaking, face } = useInterviewerVoice(interviewer);
+
+  const [at, setAt] = useState(0);
+  const [lang, setLang] = useState(() => [kept?.lang, config?.retry?.lang].find((id) => languages.some((l) => l.id === id)) ?? languages[0].id);
+  // Trying one problem again starts from the answer in the report.
+  const [drafts, setDrafts] = useState(() => kept?.drafts ?? (config?.retry?.code ? { [`${config.retry.problemId}:${config.retry.lang}`]: config.retry.code } : {}));
+  const [result, setResult] = useState(null);
+  const [running, setRunning] = useState(false);
+  const [starting, setStarting] = useState(true);
+  const [notice, setNotice] = useState('');
   const [hints, setHints] = useState(0);
-  const [results, setResults] = useState(null);
-  const [done, setDone] = useState(false);
-  const [leftTab, setLeftTab] = useState('problem');
-  const [rightTab, setRightTab] = useState('chat');
-  const [chat, setChat] = useState([]);
-  const [conOpen, setConOpen] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
-  const [langSearch, setLangSearch] = useState('');
-  const edRef = useRef(null);
-  const langRef = useRef(null);
-  const chatEnd = useRef(null);
+  const [sent, setSent] = useState([]);
+  const [finished, setFinished] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [time, setTime] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [tab, setTab] = useState('problem');
+  // Java and C++ need the server's sandbox. Empty until it says it has one.
+  const [onServer, setOnServer] = useState([]);
+  const [saved, setSaved] = useState({ state: 'saving' });
+  const [words, setWords] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const [scripted, setScripted] = useState(false);
+  const [roundId] = useState(() => crypto.randomUUID());
+  const [chat, setChat] = useState(() => opening.map((text) => ({ text })));
+  const runner = useRef(null);
+  const chatRef = useRef(null);
+  const leaveRef = useRef(null);
 
-  // Init
+  const problem = problems[at];
+  const language = languages.find((l) => l.id === lang);
+  const place = `${problem.id}:${lang}`;
+  const code = drafts[place] ?? problem.starterCode[lang] ?? language.starter;
+  const inBrowser = canRun(lang);
+  const runnable = inBrowser || onServer.includes(lang);
+  const submitted = sent.length > at;
+  const last = at === problems.length - 1;
+  const passed = result && !result.error ? result.tests.filter((t) => t.pass).length : 0;
+
+  useEffect(() => { say(greeting(interviewer.name), ...opening); }, [say, interviewer, opening]);
+  useEffect(() => { if (finished) return undefined; const t = setInterval(() => setTime((x) => x + 1), 1000); return () => clearInterval(t); }, [finished]);
+  useEffect(() => { chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight }); }, [chat, tab]);
+  useEffect(() => { if (leaving) leaveRef.current?.showModal(); }, [leaving]);
+  useEffect(() => { if (finished) forgetDraft(); else if (Object.keys(drafts).length) keepDraft(round, lang, drafts); }, [finished, round, lang, drafts]);
   useEffect(() => {
-    const p = getProblemsForSession(config, resume);
-    setTimeout(() => {
-      setProblems(p);
-      if (p.length) setCode(p[0].starterCode[lang] || '');
-      const msg = pick(CODING_AI_MESSAGES.intro);
-      setAiMsg(msg);
-      setChat([{ role: 'ai', text: msg, t: '00:00' }]);
-    }, 0);
-    setTimeout(() => {
-      setAiState('waiting');
-      const m2 = pick(CODING_AI_MESSAGES.askApproach);
-      setAiMsg(m2);
-      setChat(prev => [...prev, { role: 'ai', text: m2, t: fmt(5) }]);
-    }, 5000);
-  }, [config, resume]);
-
-  const handleLanguageChange = useCallback((nextLang) => {
-    setLang(nextLang);
-    const p = problems[idx];
-    if (p && !done) {
-      const langObj = LANGUAGES.find(l => l.id === nextLang);
-      setCode(p.starterCode[nextLang] || langObj?.starter || '// Language not available for this problem');
-    }
-  }, [done, idx, problems]);
-
-  // Close lang dropdown on outside click
-  useEffect(() => {
-    const handler = (e) => { if (langRef.current && !langRef.current.contains(e.target)) setLangOpen(false); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    const made = createRunner();
+    runner.current = made;
+    return () => { made.dispose(); runner.current = null; };
   }, []);
-  useEffect(() => { const t = setInterval(() => setTime(x => x + 1), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
+  useEffect(() => {
+    let gone = false;
+    api('/api/coding/languages').then(({ server }) => { if (!gone) setOnServer(server); }).catch(() => {});
+    return () => { gone = true; };
+  }, []);
+  // Get the language ready before it is needed.
+  useEffect(() => {
+    if (!canRun(lang)) return undefined;
+    let gone = false;
+    const tell = (text) => { if (!gone) { setStarting(false); setNotice(text); } };
+    runner.current?.warm(lang).then(() => tell(''), () => tell(`${language.name} did not start. Check your connection, then run again.`));
+    return () => { gone = true; };
+  }, [lang, language.name]);
 
-  const prob = problems[idx];
+  const speak = (text) => { if (!muted) say(text); setChat((c) => [...c, { text }]); };
 
-  const pushAi = (text) => {
-    setAiMsg(text);
-    setChat(prev => [...prev, { role: 'ai', text, t: fmt(time) }]);
+  const changeLanguage = (id) => { setLang(id); setResult(null); setNotice(''); setStarting(canRun(id)); };
+
+  const run = async () => {
+    setRunning(true); setNotice(''); setResult(null);
+    try {
+      const out = inBrowser ? await runner.current.run(problem, lang, code)
+        : await api('/api/coding/run', { method: 'POST', body: { problemId: problem.id, lang, code } });
+      setResult({ ...out, code });
+      return out;
+    } catch (err) {
+      setNotice(inBrowser || !err?.status ? `${language.name} did not start. Check your connection, then run again.` : err.message);
+      return null;
+    } finally { setRunning(false); setStarting(false); }
+  };
+  const comment = (out) => {
+    const lines = out.tests.every((t) => t.pass) ? CODING_AI_MESSAGES.passed : CODING_AI_MESSAGES.failed;
+    // Not the same sentence twice in a row.
+    speak(out.error ? CODING_LINES.broken : pick(lines.filter((text) => text !== chat.at(-1)?.text)));
+  };
+  const check = async () => { const out = await run(); if (out) comment(out); };
+
+  const submit = async () => {
+    let out = null;
+    if (runnable) {
+      out = result?.code === code ? result : await run();
+      if (!out) return;
+      comment(out);
+    } else speak(CODING_LINES.cannotRun);
+    setSent((list) => [...list, { id: problem.id, lang, title: problem.title, language: language.name, hints, total: problem.testCases.length, passed: out ? out.tests.filter((t) => t.pass).length : null, save: out && resultToSave({ problemId: problem.id, lang, hints, code, total: problem.testCases.length, out }) }]);
   };
 
-  const handleKey = (e) => {
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const ta = edRef.current, st = ta.selectionStart;
-      setCode(code.substring(0, st) + '  ' + code.substring(ta.selectionEnd));
-      setTimeout(() => { ta.selectionStart = ta.selectionEnd = st + 2; }, 0);
-    }
+  // Safe to repeat: the server keeps one round per id.
+  const saveRound = async () => {
+    const results = sent.flatMap((x) => x.save ?? []);
+    if (!results.length) { setSaved({ state: 'none' }); return; }
+    setSaved({ state: 'saving' });
+    try {
+      const { round } = await api('/api/coding/rounds', { method: 'POST', body: { clientId: roundId, durationSec: time, results } });
+      setSaved({ state: 'saved', id: round.id, xp: round.xp });
+      refreshUser();
+    } catch { setSaved({ state: 'failed' }); }
   };
 
-  const handleRun = useCallback(() => {
-    if (!prob) return;
-    setConOpen(true);
-    setOutput([{ type: 'info', text: 'Running tests…' }]);
-    setAiState('reviewing');
-    pushAi('Running your solution against test cases...');
-    setTimeout(() => {
-      const res = prob.testCases.map((tc, i) => ({ ...tc, pass: Math.random() > 0.3, i: i + 1 }));
-      setResults(res);
-      const pc = res.filter(r => r.pass).length;
-      setOutput([
-        ...res.map(r => ({ type: r.pass ? 'success' : 'error', text: `Test ${r.i}: ${r.pass ? 'Pass' : 'Fail'} | Input: ${r.input} | Expected: ${r.expected}` })),
-        { type: 'info', text: `${pc}/${res.length} passed` }
-      ]);
-      if (res.every(r => r.pass)) { setAiState('impressed'); pushAi(pick(CODING_AI_MESSAGES.goodSolution)); }
-      else { setAiState('hinting'); pushAi(pick(CODING_AI_MESSAGES.wrongAnswer)); }
-    }, 2000);
-  }, [prob, time]);
-
-  const handleSubmit = useCallback(() => {
-    if (!prob) return;
-    setConOpen(true);
-    setOutput([{ type: 'info', text: 'Submitting…' }]);
-    setAiState('evaluating');
-    pushAi('Evaluating your solution...');
-    setTimeout(() => {
-      const sc = Math.floor(Math.random() * 30) + 65, pass = sc >= 80;
-      setOutput([
-        { type: pass ? 'success' : 'warning', text: pass ? 'Accepted' : 'Wrong answer' },
-        { type: 'info', text: `Score: ${sc}/100 · Runtime: ${Math.floor(Math.random() * 80) + 20}ms · Memory: ${(Math.random() * 10 + 5).toFixed(1)} MB` }
-      ]);
-      setDone(true);
-      if (idx < problems.length - 1) { setAiState('followup'); pushAi(pass ? pick(CODING_AI_MESSAGES.followUp) : pick(CODING_AI_MESSAGES.askOptimize)); }
-      else { setAiState('complete'); pushAi("Great work! You've completed all coding challenges."); }
-    }, 3000);
-  }, [prob, idx, problems.length, time]);
-
-  const nextProblem = () => {
-    const n = idx + 1;
-    if (n < problems.length) {
-      setIdx(n); setCode(problems[n].starterCode[lang] || ''); setOutput([]); setResults(null);
-      setDone(false); setHints(0); setConOpen(false); setAiState('waiting');
-      pushAi(pick(CODING_AI_MESSAGES.askApproach));
-    } else router.push('/report');
+  const next = () => {
+    if (last) { hush(); if (!muted) say(CODING_LINES.complete); setFinished(true); saveRound(); return; }
+    setAt(at + 1); setResult(null); setHints(0); setNotice(''); setTab('problem');
+    speak(CODING_LINES.next);
   };
-
-  const getHint = () => {
-    if (!prob) return;
-    const h = Math.min(hints, prob.hints.length - 1);
-    setHints(x => x + 1);
-    setAiState('hinting');
-    pushAi(prob.hints[h] || pick(CODING_AI_MESSAGES.hintGentle));
+  const hint = () => { speak(problem.hints[hints]); setHints(hints + 1); };
+  const reply = (text, answer) => { setChat((c) => [...c, { me: true, text }]); speak(answer); };
+  const talk = async (e) => {
+    e.preventDefault();
+    const text = words.trim();
+    if (!text || thinking) return;
+    setWords('');
+    const history = [...chat, { me: true, text }];
+    setChat(history);
+    setThinking(true);
+    try {
+      const { reply: answer } = await api('/api/ai/coding', {
+        method: 'POST', signal: AbortSignal.timeout(15000),
+        body: {
+          name: interviewer.name, problem: problem.title, lang: language.name, code,
+          tests: !result ? 'not run yet' : result.error ? 'the code stopped with an error' : `${passed} of ${result.tests.length} passed`,
+          history: history.slice(-20).map((m) => ({ from: m.me ? 'me' : 'ai', text: m.text })),
+        },
+      });
+      speak(answer);
+      setScripted(false);
+    } catch { setScripted(true); }
+    setThinking(false);
   };
+  // Where the person was going when they were asked: the dashboard, or a page from the menu.
+  const goal = useRef(null);
+  const toDashboard = () => { hush(); router.push('/dashboard'); };
+  // Leaving through the dialog throws the code away, as the dialog says.
+  const leave = () => { const go = goal.current ?? toDashboard; forgetDraft(); hush(); leaveRef.current?.close(); go(); };
+  useEffect(() => (finished ? undefined : guardLeaving((go) => { goal.current = go; setLeaving(true); })), [finished]);
 
-  const quickReply = (text) => {
-    setChat(prev => [...prev, { role: 'user', text, t: fmt(time) }]);
-    setTimeout(() => pushAi(pick([
-      "Good thinking. Can you implement that?",
-      "Interesting. What's the time complexity?",
-      "How would you handle edge cases?",
-      "Go ahead and code it up.",
-    ])), 1500);
-  };
+  const summary = running ? 'Running the tests'
+    : notice || (result ? (result.error ? 'Your code stopped with an error' : `${passed} of ${result.tests.length} tests passed`)
+      : !runnable ? `${language.name} can’t run here yet. Python and JavaScript can.`
+        : inBrowser && starting ? `Getting ${language.name} ready` : `${problem.testCases.length} tests, not run yet`);
 
-  if (!prob) return <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#080b12', color: 'var(--bv-t3)' }}>Loading...</div>;
+  const header = (
+    <header className={`${base.top} ${s.top}`}>
+      <strong>{config?.role || 'Coding round'}</strong>
+      {!finished && (
+        <div className={base.steps}>
+          <div aria-hidden="true">{problems.map((p, i) => <i key={p.id} data-state={i < at ? 'done' : i === at ? 'now' : undefined} />)}</div>
+          <span>{at + 1} of {problems.length}</span>
+        </div>
+      )}
+      <div className={base.right}>
+        <span className={s.time} aria-label="Time so far">{clock(time)}</span>
+        {!finished && <button type="button" className="bv-btn bv-btn--ghost" onClick={() => { goal.current = null; setLeaving(true); }}><X size={18} aria-hidden="true" /><span className={base.wide}>Leave</span><span className={`${base.narrow} sr-only`}>Leave</span></button>}
+      </div>
+    </header>
+  );
 
-  const stateMap = {
-    intro: { label: 'Introducing...', color: 'var(--bv-brand)' }, waiting: { label: 'Observing your code', color: 'var(--bv-t3)' },
-    reviewing: { label: 'Running Tests...', color: 'var(--bv-warning)' }, evaluating: { label: 'Evaluating...', color: '#60a5fa' },
-    impressed: { label: 'Excellent!', color: 'var(--bv-success)' }, hinting: { label: 'Hint Available', color: 'var(--bv-warning)' },
-    followup: { label: 'Next Ready', color: 'var(--bv-brand)' }, complete: { label: 'Complete', color: 'var(--bv-success)' },
-  };
-  const ai = stateMap[aiState] || stateMap.waiting;
-  const lines = (code || '').split('\n').length;
-  const currentLang = LANGUAGES.find(l => l.id === lang) || LANGUAGES[0];
-  const fileExt = currentLang.ext || '.js';
-  const filteredLangs = langSearch ? LANGUAGES.filter(l => matchLang(l, langSearch)) : LANGUAGES;
+  if (finished) {
+    return (
+      <div className={`${base.root} ${s.root}`}>
+        {header}
+        <div className={s.end}>
+          <h1>You finished {sent.length === 1 ? 'the problem' : `all ${sent.length} problems`}</h1>
+          <p role="status">
+            It took {clock(time)}.{' '}
+            {{ saving: 'Saving', saved: `Saved to your reports${saved.xp ? `, +${saved.xp}\u00a0XP` : ''}.`, none: 'Nothing was run, so there is nothing to save.', failed: 'These results could not be saved.' }[saved.state]}
+          </p>
+          <ul>
+            {sent.map((r, i) => (
+              <li key={r.title} className="bv-rise" style={{ '--i': i, '--d': '120ms' }}>
+                <strong>{r.title}</strong>
+                <span>{r.language}{r.hints ? `, ${r.hints} ${r.hints === 1 ? 'hint' : 'hints'}` : ', no hints'}</span>
+                <b>{r.passed === null ? 'Not run' : `${r.passed} of ${r.total} tests`}</b>
+              </li>
+            ))}
+          </ul>
+          <div>
+            {saved.state === 'failed' ? <button type="button" className="bv-btn bv-btn--primary bv-btn--lg" onClick={saveRound}>Save again</button>
+              : saved.state !== 'none' && <button type="button" className="bv-btn bv-btn--primary bv-btn--lg" disabled={saved.state === 'saving'} onClick={() => router.push(`/report?coding=${saved.id}`)}>See the report</button>}
+            <button type="button" className={`bv-btn ${saved.state === 'none' ? 'bv-btn--primary' : 'bv-btn--ghost'} bv-btn--lg`} onClick={toDashboard}>Back to dashboard</button>
+            <button type="button" className="bv-btn bv-btn--ghost bv-btn--lg" onClick={() => router.push('/solo-select')}>Set up another round</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className={s.root}>
-      {/* ═══ TOP BAR ═══ */}
-      <div className={s.topBar}>
-        <div className={s.topLeft}>
-          <span className={`${s.badge} ${s.badgePrimary}`}>Coding Interview</span>
-        </div>
-        <div className={s.topRight}>
-          {/* Language Dropdown */}
-          <div ref={langRef} style={{ position: 'relative' }}>
-            <button onClick={() => { setLangOpen(x => !x); setLangSearch(''); }}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8, padding: '5px 14px', borderRadius: 8, cursor: 'pointer',
-                background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)',
-                color: '#f1f5f9', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', transition: 'all 0.2s',
-              }}>
-              <span style={{
-                width: 22, height: 22, borderRadius: 5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 9, fontWeight: 800, letterSpacing: '-0.02em',
-                background: `${LANG_COLORS[lang] || 'var(--bv-brand)'}20`, color: LANG_COLORS[lang] || 'var(--bv-brand)',
-                border: `1px solid ${LANG_COLORS[lang] || 'var(--bv-brand)'}30`,
-              }}>{currentLang.icon}</span>
-              {currentLang.name}
-              {langOpen ? <ChevronUp size={14} aria-hidden="true" style={{ opacity: 0.5 }} /> : <ChevronDown size={14} aria-hidden="true" style={{ opacity: 0.5 }} />}
+    <div className={`${base.root} ${s.root}`}>
+      {header}
+      <div className={s.tabs} role="tablist" aria-label="Coding round">
+        {TABS.map(([id, name]) => <button key={id} type="button" role="tab" id={`tab-${id}`} aria-controls={`part-${id}`} aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>)}
+      </div>
+
+      <div className={s.columns} data-tab={tab}>
+        <section className={s.problem} id="part-problem" data-part="problem" aria-label="Problem" tabIndex={-1} key={problem.id}>
+          <h1>{problem.title}</h1>
+          <p className={s.meta}>{problem.difficulty}, {problem.tags.map((t) => t.replace(/-/g, ' ')).join(', ')}</p>
+          {problem.description.split('\n\n').map((part, i) => (part.includes('\n- ')
+            ? <Fragment key={i}><p><Rich text={part.split('\n- ')[0]} /></p><ul>{part.split('\n- ').slice(1).map((li) => <li key={li}><Rich text={li} /></li>)}</ul></Fragment>
+            : <p key={i}><Rich text={part} /></p>))}
+          <h2>{problem.examples.length > 1 ? 'Examples' : 'Example'}</h2>
+          {problem.examples.map((ex) => (
+            <dl key={ex.input} className={s.example}>
+              <div><dt>Input</dt><dd>{ex.input}</dd></div>
+              <div><dt>Output</dt><dd>{ex.output}</dd></div>
+              {ex.explanation && <p>{ex.explanation}</p>}
+            </dl>
+          ))}
+          <h2>Limits</h2>
+          <ul className={s.limits}>{problem.constraints.map((c) => <li key={c}>{c.replace(/<=/g, '≤')}</li>)}</ul>
+          <h2>Aim for</h2>
+          <p>{problem.expectedComplexity.time} time, {problem.expectedComplexity.space} space</p>
+          <h2>Hints</h2>
+          {hints > 0 && <ol className={s.hints}>{problem.hints.slice(0, hints).map((h) => <li key={h} className="bv-rise">{h}</li>)}</ol>}
+          {hints < problem.hints.length
+            ? <button type="button" className={s.hint} onClick={hint}><Lightbulb size={18} aria-hidden="true" /> {hints ? 'Show another hint' : 'Show a hint'}</button>
+            : <p className={s.meta}>That was the last hint</p>}
+        </section>
+
+        <section className={s.work} id="part-code" data-part="code" aria-label="Your answer">
+          <div className={s.bar}>
+            <label>
+              <span className="sr-only">Language</span>
+              <select value={lang} onChange={(e) => changeLanguage(e.target.value)} disabled={running}>
+                {languages.map((l) => <option key={l.id} value={l.id}>{l.name}{canRun(l.id) || onServer.includes(l.id) ? '' : ' (can’t run yet)'}</option>)}
+              </select>
+            </label>
+            <span className={s.file}>solution{language.ext}</span>
+          </div>
+          <Editor code={code} lang={lang} label={`Your ${language.name} answer`} onChange={(text) => setDrafts((d) => ({ ...d, [place]: text }))} />
+          <div className={s.results}><Tests problem={problem} lang={lang} result={result} /></div>
+          <div className={s.dock}>
+            <p role="status" data-state={!running && result ? (!result.error && passed === result.tests.length ? 'pass' : 'fail') : undefined}>{summary}</p>
+            {runnable && <button type="button" className={`bv-btn ${submitted ? 'bv-btn--ghost' : 'bv-btn--secondary'}`} onClick={check} disabled={running}><Play size={17} aria-hidden="true" /> Run tests</button>}
+            {submitted
+              ? <button type="button" className="bv-btn bv-btn--primary" onClick={next} disabled={running}>{last ? 'See results' : 'Next problem'} <ArrowRight size={18} aria-hidden="true" /></button>
+              : <button type="button" className="bv-btn bv-btn--primary" onClick={submit} disabled={running}>Submit</button>}
+          </div>
+        </section>
+
+        <section className={s.side} id="part-interviewer" data-part="interviewer" aria-label="Interviewer">
+          <InterviewerStage person={interviewer} face={face} className={s.stage} mode={speaking ? 'speaking' : running || thinking ? 'thinking' : 'idle'}>
+            <button type="button" className={s.sound} aria-pressed={muted} aria-label="Mute the interviewer" title={muted ? 'Turn the voice on' : 'Mute the interviewer'}
+              onClick={() => { setMuted(!muted); if (!muted) hush(); }}>
+              {muted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
             </button>
-
-            {/* Dropdown Panel */}
-            {langOpen && (
-              <div style={{
-                position: 'absolute', top: 'calc(100% + 6px)', right: 0, width: 260, maxHeight: 340,
-                borderRadius: 12, overflow: 'hidden', zIndex: 100,
-                background: 'rgba(12,15,28,0.98)', border: '1px solid color-mix(in srgb, var(--bv-brand-solid) 15%, transparent)',
-                backdropFilter: 'blur(20px)', boxShadow: '0 12px 40px rgba(0,0,0,0.6)',
-              }}>
-                {/* Search */}
-                <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                  <input
-                    value={langSearch} onChange={e => setLangSearch(e.target.value)}
-                    placeholder="Search language..."
-                    autoFocus
-                    onKeyDown={e => {
-                      if (e.key === 'Escape') setLangOpen(false);
-                      if (e.key === 'Enter' && filteredLangs.length > 0) {
-                        handleLanguageChange(filteredLangs[0].id); setLangOpen(false);
-                      }
-                    }}
-                    style={{
-                      width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.08)',
-                      background: 'rgba(255,255,255,0.03)', color: '#f1f5f9', fontSize: 12,
-                      outline: 'none', fontFamily: 'inherit',
-                    }}
-                  />
-                </div>
-                {/* Language List */}
-                <div style={{ maxHeight: 270, overflowY: 'auto', padding: '4px 0', scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.06) transparent' }}>
-                  {filteredLangs.length === 0 && (
-                    <div style={{ padding: '12px 16px', fontSize: 12, color: 'rgba(255,255,255,0.25)', textAlign: 'center' }}>No languages found</div>
-                  )}
-                  {filteredLangs.map(l => (
-                    <button key={l.id}
-                      onClick={() => { handleLanguageChange(l.id); setLangOpen(false); }}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '8px 14px',
-                        background: lang === l.id ? 'color-mix(in srgb, var(--bv-brand-solid) 8%, transparent)' : 'transparent',
-                        border: 'none', cursor: 'pointer', transition: 'background 0.15s',
-                        fontFamily: 'inherit',
-                      }}
-                      onMouseEnter={e => { if (lang !== l.id) e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; }}
-                      onMouseLeave={e => { if (lang !== l.id) e.currentTarget.style.background = 'transparent'; }}>
-                      <span style={{
-                        width: 26, height: 26, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 10, fontWeight: 800,
-                        background: `${LANG_COLORS[l.id] || '#888'}15`, color: LANG_COLORS[l.id] || '#888',
-                        border: `1px solid ${LANG_COLORS[l.id] || '#888'}25`,
-                      }}>{l.icon}</span>
-                      <div style={{ flex: 1, textAlign: 'left' }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: lang === l.id ? 'var(--bv-brand)' : '#e2e8f0' }}>{l.name}</div>
-                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.25)', fontFamily: 'JetBrains Mono' }}>{l.ext}</div>
-                      </div>
-                      {lang === l.id && <Check size={14} aria-hidden="true" style={{ color: 'var(--bv-brand)' }} />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+          </InterviewerStage>
+          <div className={s.chat} ref={chatRef} role="log" aria-label="What was said" tabIndex={0}>
+            {chat.map((m, i) => <p key={i} className="bv-rise" data-me={m.me}><span className="sr-only">{m.me ? 'You: ' : `${interviewer.name}: `}</span>{m.text}</p>)}
           </div>
-
-          <div className={s.timer}>
-            <div className={s.timerDot} />
-            <span className={s.timerText}>{fmt(time)}</span>
+          <div className={s.replies}>
+            <h2>Reply</h2>
+            {QUICK.map(([text, answer]) => <button key={text} type="button" onClick={() => reply(text, answer)}>{text}</button>)}
+            <form onSubmit={talk}>
+              <input className="bv-input" value={words} onChange={(e) => setWords(e.target.value)} maxLength={600} placeholder={`Tell ${interviewer.name} your idea`} aria-label={`Message to ${interviewer.name}`} autoComplete="off" />
+              <button type="submit" className={s.send} disabled={!words.trim() || thinking} aria-label="Send"><SendHorizontal size={18} aria-hidden="true" /></button>
+            </form>
+            {scripted && <p role="status">{interviewer.name} can’t answer that right now. Pick one of the replies above.</p>}
           </div>
-          <button className={s.runBtn} onClick={handleRun}><Play size={14} aria-hidden="true" /> Run</button>
-          <button className={s.submitBtn} onClick={handleSubmit}><Send size={14} aria-hidden="true" /> Submit</button>
-        </div>
+        </section>
       </div>
 
-      {/* ═══ THREE COLUMNS ═══ */}
-      <div className={s.columns}>
-
-        {/* ─── LEFT: Problem Panel ─── */}
-        <div className={s.leftPanel}>
-          <div className={s.tabBar}>
-            {['Problem', 'Hints', 'Tests'].map((t, i) => {
-              const id = ['problem', 'hints', 'tests'][i];
-              return <button key={id} className={`${s.tab} ${leftTab === id ? s.tabActive : ''}`} onClick={() => setLeftTab(id)}>{t}</button>;
-            })}
+      {leaving && (
+        <dialog ref={leaveRef} className={base.dialog} aria-labelledby="leave-h" onClose={() => { goal.current = null; setLeaving(false); }}>
+          <h2 id="leave-h">Leave the coding round?</h2>
+          <p>Your code is not saved, so you will start again next time.</p>
+          <div>
+            <button type="button" className="bv-btn bv-btn--primary" onClick={() => leaveRef.current.close()}>Keep going</button>
+            <button type="button" className="bv-btn bv-btn--ghost" onClick={leave}>Leave</button>
           </div>
-          <div className={s.tabContent}>
-            {leftTab === 'problem' && <>
-              <h2 className={s.problemTitle}>{prob.title}</h2>
-              <div className={s.tags}>
-                <span className={`${s.tag} ${diffClass(prob.difficulty)}`}>{prob.difficulty}</span>
-                {prob.tags.map(t => <span key={t} className={`${s.tag} ${s.tagTopic}`}>{t}</span>)}
-              </div>
-              <div className={s.description} dangerouslySetInnerHTML={{
-                __html: prob.description.replace(/`([^`]+)`/g, '<code>$1</code>')
-              }} />
-              {prob.examples.map((ex, i) => (
-                <div key={i} className={s.exampleBox}>
-                  <div className={s.exampleLabel}>Example {i + 1}:</div>
-                  <div className={s.exampleCode}>
-                    <div><span className={s.exampleMuted}>Input: </span>{ex.input}</div>
-                    <div><span className={s.exampleMuted}>Output: </span><span className={s.exampleGreen}>{ex.output}</span></div>
-                    {ex.explanation && <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 11, marginTop: 4 }}>{'// '}{ex.explanation}</div>}
-                  </div>
-                </div>
-              ))}
-              <div className={s.sectionTitle}>Constraints:</div>
-              <ul className={s.constraintList}>
-                {prob.constraints.map((c, i) => <li key={i} className={s.constraintItem}>{c}</li>)}
-              </ul>
-              {prob.expectedComplexity && (
-                <div className={s.complexityBox}>
-                  <div className={s.complexityLabel}>Expected Complexity</div>
-                  <div className={s.complexityVal}>Time: {prob.expectedComplexity.time} · Space: {prob.expectedComplexity.space}</div>
-                </div>
-              )}
-              {/* Follow-up */}
-              <div style={{ marginTop: 20, padding: '12px 14px', borderRadius: 8, background: 'rgba(6,182,212,0.04)', border: '1px solid rgba(6,182,212,0.1)' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--bv-daily)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>Follow-up</div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.6 }}>Can you solve this in O(1) extra space? What if the input is sorted?</div>
-              </div>
-            </>}
-
-            {leftTab === 'hints' && <>
-              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 14 }}>Hints used: {hints}/{prob.hints.length}</div>
-              {prob.hints.slice(0, hints).map((h, i) => (
-                <div key={i} className={s.hintCard}>
-                  <div className={s.hintLabel}>Hint {i + 1}</div>
-                  <div className={s.hintText}>{h}</div>
-                </div>
-              ))}
-              {hints < prob.hints.length && <button className={s.hintBtn} onClick={getHint}><Lightbulb size={14} aria-hidden="true" /> Reveal next hint</button>}
-              {hints >= prob.hints.length && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.25)', fontStyle: 'italic' }}>No more hints.</div>}
-            </>}
-
-            {leftTab === 'tests' && <>
-              {prob.testCases.map((tc, i) => {
-                const r = results?.[i];
-                return (
-                  <div key={i} className={`${s.testCard} ${r ? (r.pass ? s.testCardPass : s.testCardFail) : ''}`}>
-                    <div className={s.testHeader}>
-                      <span className={s.testLabel}>Case {i + 1}</span>
-                      {r && <span className={`${s.testBadge} ${r.pass ? s.testPass : s.testFail}`}>{r.pass ? 'Passed' : 'Failed'}</span>}
-                    </div>
-                    <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
-                      <div>Input: {tc.input}</div>
-                      <div>Expected: <span style={{ color: 'var(--bv-success)' }}>{tc.expected}</span></div>
-                    </div>
-                  </div>
-                );
-              })}
-            </>}
-          </div>
-        </div>
-
-        {/* ─── CENTER: Code Editor ─── */}
-        <div className={s.centerPanel}>
-          {/* File tab */}
-          <div className={s.editorFileName}>
-            <div className={s.fileDot} />
-            <span>solution{fileExt}</span>
-            <span aria-label="Unsaved changes" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--bv-warning)', marginLeft: 4, display: 'inline-block' }} />
-          </div>
-
-          {/* Editor */}
-          <div className={s.editorArea}>
-            <div className={s.lineNums}>
-              {Array.from({ length: lines }, (_, i) => <div key={i}>{i + 1}</div>)}
-            </div>
-            <textarea ref={edRef} value={code} onChange={e => setCode(e.target.value)} onKeyDown={handleKey}
-              spellCheck={false} className={s.codeArea} style={{ caretColor: 'var(--bv-brand)' }} />
-            <div className={s.editorGlow} />
-          </div>
-
-          {/* Console toggle */}
-          <div className={s.consoleBar} onClick={() => setConOpen(x => !x)}>
-            <span className={s.consoleBarLabel}>
-              <SquareTerminal size={14} aria-hidden="true" /> Console
-              {output.length > 0 && <span style={{ fontSize: 9, padding: '1px 6px', borderRadius: 4, background: 'color-mix(in srgb, var(--bv-brand-solid) 12%, transparent)', color: 'var(--bv-brand)' }}>{output.length}</span>}
-            </span>
-            {conOpen ? <ChevronDown size={14} aria-hidden="true" style={{ opacity: 0.4 }} /> : <ChevronUp size={14} aria-hidden="true" style={{ opacity: 0.4 }} />}
-          </div>
-
-          {/* Console output */}
-          <div className={`${s.console} ${conOpen ? s.consoleOpen : s.consoleClosed}`}>
-            <div className={s.consoleHeader}>
-              <span>Output</span>
-              <button className={s.consoleToggle} onClick={(e) => { e.stopPropagation(); setOutput([]); }}>Clear</button>
-            </div>
-            <div className={s.consoleBody}>
-              {output.length === 0
-                ? <div className={s.consoleEmpty}>Run your code to see output...</div>
-                : output.map((l, i) => (
-                  <div key={i} className={s.consoleLine} style={{
-                    color: l.type === 'success' ? 'var(--bv-success)' : l.type === 'error' ? 'var(--bv-error)' : l.type === 'warning' ? 'var(--bv-warning)' : 'rgba(255,255,255,0.5)'
-                  }}>{l.text}</div>
-                ))
-              }
-            </div>
-          </div>
-        </div>
-
-        {/* ─── RIGHT: AI Interviewer Chat ─── */}
-        <div className={s.rightPanel}>
-          {/* AI Avatar Header */}
-          <div className={s.aiHeader}>
-            {/* Same voice orb as the other interview screens, so the AI has one consistent look. */}
-            <InterviewerOrb state={['reviewing', 'evaluating'].includes(aiState) ? 'thinking' : aiState === 'intro' ? 'speaking' : 'idle'} size={72} label="AI interviewer" />
-            <div className={s.aiName}>Aria — AI Interviewer</div>
-            <div className={s.aiStatus} style={{ color: ai.color }}>
-              <div className={s.aiStatusDot} style={{ background: ai.color }} />
-              {ai.label}
-            </div>
-          </div>
-
-          {/* Chat Tabs */}
-          <div className={s.aiTabs}>
-            {['Chat', 'AI Assist', 'Review'].map(t => {
-              const id = t.toLowerCase().replace(' ', '');
-              return <button key={t} className={`${s.aiTab} ${rightTab === id ? s.aiTabActive : ''}`} onClick={() => setRightTab(id)}>{t}</button>;
-            })}
-          </div>
-
-          {/* Chat Area */}
-          <div className={s.chatArea}>
-            {rightTab === 'chat' && chat.map((m, i) => (
-              <div key={i} className={m.role === 'ai' ? s.chatBubbleAi : s.chatBubbleUser}>
-                <div className={`${s.chatLabel} ${m.role === 'ai' ? s.chatLabelAi : s.chatLabelUser}`}>
-                  {m.role === 'ai' ? 'AI' : 'You'}
-                </div>
-                <div className={s.chatText}>{m.text}</div>
-                <div className={s.chatTime}>{m.t}</div>
-              </div>
-            ))}
-            {rightTab === 'aiassist' && (
-              <div style={{ padding: 10 }}>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 12 }}>AI will suggest optimizations and patterns based on your code.</div>
-                <button className={s.hintBtn} onClick={getHint}><Lightbulb size={14} aria-hidden="true" /> Get AI suggestion</button>
-              </div>
-            )}
-            {rightTab === 'review' && (
-              <div style={{ padding: 10 }}>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 10 }}>Submit your solution first to see the review.</div>
-                {done && <>
-                  <div style={{ fontSize: 11, color: 'var(--bv-brand)', fontWeight: 700, marginBottom: 6 }}>CODE REVIEW</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.7 }}>Your solution demonstrates understanding of the core concept. Consider edge cases and input validation for production code.</div>
-                </>}
-              </div>
-            )}
-            <div ref={chatEnd} />
-          </div>
-
-          {/* Quick Responses */}
-          {rightTab === 'chat' && (
-            <div className={s.quickResponses}>
-              <div className={s.quickLabel}>Quick responses:</div>
-              <div className={s.quickBtns}>
-                {["I'm thinking of using a hash map", "O(n) time, O(n) space", "Let me trace through an example", "Can I get a hint?"].map(t => (
-                  <button key={t} className={s.quickBtn} onClick={() => t.includes('hint') ? getHint() : quickReply(t)}>{t}</button>
-                ))}
-              </div>
-              {done && idx < problems.length - 1 && (
-                <button onClick={nextProblem} style={{ marginTop: 8, width: '100%', padding: '8px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--bv-brand-solid)', color: '#fff', border: 'none' }}>
-                  Next problem <ArrowRight size={14} aria-hidden="true" style={{ verticalAlign: '-2px' }} />
-                </button>
-              )}
-              {done && idx >= problems.length - 1 && (
-                <button onClick={() => router.push('/report')} style={{ marginTop: 8, width: '100%', padding: '8px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--bv-success)', color: '#fff', border: 'none' }}>
-                  Finish session <Check size={14} aria-hidden="true" style={{ verticalAlign: '-2px' }} />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+        </dialog>
+      )}
     </div>
   );
 }
