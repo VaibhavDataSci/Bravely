@@ -6,10 +6,15 @@ import { newInRoom } from '@/lib/room';
 import { Character } from './Crew';
 import styles from './WinMoment.module.css';
 
-/** Fills the screen once, after the first practice of the day, when the streak grows. */
-export function WinMoment({ buddy = 'rex', days, xp, level, onClose }) {
+/** Fills the screen once, after the first practice of the day, when the streak grows. closesAfter: goes away by itself after this many ms. */
+export function WinMoment({ buddy = 'rex', days, xp, level, closesAfter, onClose }) {
   const ref = useRef(null);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  useEffect(() => {
+    if (!closesAfter) return undefined;
+    const t = setTimeout(() => ref.current?.close(), closesAfter);
+    return () => clearTimeout(t);
+  }, [closesAfter]);
   const left = WEEK - daysIn(days);
   // A full week brings everyone out, with the player's own buddy near the middle.
   const others = BUDDIES.map((b) => b.id).filter((id) => id !== buddy);

@@ -138,7 +138,7 @@ export default function ReportPage() {
         </div>
       </Scene>
       <div className="bv-page">
-        {reward?.streakGrew && !celebrated && <WinMoment buddy={user?.buddy} days={reward.streak} xp={reward.xpEarned} level={reward.level} onClose={() => setCelebrated(true)} />}
+        {reward?.streakGrew && !celebrated && <WinMoment buddy={user?.buddy} days={reward.streak} xp={reward.xpEarned} level={reward.level} closesAfter={5000} onClose={() => setCelebrated(true)} />}
 
         <article className={styles.sheet}>
           <section className={styles.score} aria-label="Score">
