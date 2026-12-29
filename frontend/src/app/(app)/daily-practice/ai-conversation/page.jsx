@@ -1,110 +1,131 @@
 "use client";
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, Mic, PhoneCall, PhoneOff, Square } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, PhoneCall, PhoneOff, Video, VideoOff } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRecorder, audioForm } from '@/lib/useRecorder';
-import { InterviewerOrb } from '@/components/practice/InterviewerOrb';
-import { rememberProgress } from '@/lib/celebrate';
+import { AnswerBar } from '@/components/practice/AnswerBar';
+import { Blank } from '@/components/practice/Blank';
+import { InterviewerStage } from '@/components/practice/InterviewerStage';
+import { Words } from '@/components/motion/Words';
+import { SelfView } from '@/components/practice/SelfView';
+import { INTERVIEWERS, saveInterviewer, savedInterviewer } from '@/lib/interviewers';
+import { CALL_END, CALL_THEMES as THEMES, callGreeting } from '@/lib/script';
+import { useInterviewerVoice } from '@/lib/useInterviewerVoice';
+import { askNext } from '@/lib/nextTurn';
+import { askedInOrder, judgeAndSave } from '@/lib/saveSession';
 import styles from './Conversation.module.css';
 
-// Scripted for now: the coach asks a fixed set of friendly prompts per theme.
-const THEMES = {
-  everyday: { label: 'Everyday chat', prompts: [
-    'Hi! How has your day been so far?',
-    'What is something you are looking forward to this week?',
-    'Tell me about a place you love to spend time. What makes it special?',
-    'If you had a free afternoon tomorrow, how would you spend it?',
-  ] },
-  work: { label: 'Work and study', prompts: [
-    'Hi! What are you working on or studying at the moment?',
-    'What part of it do you enjoy most, and why?',
-    'Tell me about something that was harder than you expected recently.',
-    'What would you like to get better at in the next few months?',
-  ] },
-  opinions: { label: 'Opinions', prompts: [
-    'Hi! Is it better to read the book or watch the film first? Why?',
-    'Should phones be allowed in classrooms? Give me your view.',
-    'What is one change that would make your city a better place to live?',
-    'Is it more important to be good at many things or great at one?',
-  ] },
-};
-
+// A live call can go on longer than the written one.
+const LIVE_TURNS = 8;
 const messageFor = (err) => (err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
-const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+// The choices before a call, worded to be read inside the sentence.
+const COACHES = [[null, INTERVIEWERS.map((p) => ({ id: p.id, name: p.name }))]];
+const SUBJECTS = [[null, [
+  { id: 'everyday', name: 'everyday life', desc: 'Your day, your plans, places you like' },
+  { id: 'work', name: 'work and study', desc: 'What you do and what is hard about it' },
+  { id: 'opinions', name: 'opinions', desc: 'Pick a side and say why' },
+]]];
+const WAYS = [[null, [{ id: 'video', name: 'video', desc: 'You see each other if you turn your camera on' }, { id: 'voice', name: 'voice', desc: 'Like a phone call' }]]];
+const pickFrom = (groups, id) => groups[0][1].find((o) => o.id === id);
 
 export default function AiConversationPage() {
   const router = useRouter();
   const { refreshUser } = useAuth();
+  const [coach, setCoach] = useState(() => savedInterviewer());
+  const [view, setView] = useState('video');
+  const [camOn, setCamOn] = useState(false);
+  const { say: speak, stop: hush, speaking, face } = useInterviewerVoice(coach);
   const [theme, setTheme] = useState('everyday');
   const [started, setStarted] = useState(false);
   const [turn, setTurn] = useState(0);
   const [log, setLog] = useState([]);
   const [phase, setPhase] = useState('idle');
-  const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState(null);
+  // Whether the AI is thinking of replies, or the written prompts are used.
+  const [live, setLive] = useState(false);
   const processRef = useRef(null);
-  const logRef = useRef(null);
+  const [open, setOpen] = useState(null);
+  // Rises whenever a call starts or ends, so a slow answer from an old call is dropped.
+  const callId = useRef(0);
+  const nextLine = useRef(null);
   const recorder = useRecorder({ onAutoStop: (rec) => processRef.current?.(rec) });
   const prompts = THEMES[theme].prompts;
   const myTurns = log.filter((m) => m.from === 'me');
-  const finished = started && turn >= prompts.length;
+  const turns = live ? LIVE_TURNS : prompts.length;
+  const [finished, setFinished] = useState(false);
 
-  const say = useCallback((text) => {
-    setLog((l) => [...l, { from: 'ai', text }]);
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.98;
-    u.onstart = () => setSpeaking(true);
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(u);
-  }, []);
+  const say = useCallback((...lines) => {
+    setLog((l) => [...l, { from: 'ai', text: lines.join(' ') }]);
+    speak(...lines);
+  }, [speak]);
 
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
-  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' }); }, [log]);
+  const askCoach = (history) => askNext({ mode: 'call', name: coach.name, theme: THEMES[theme].label, history: history.map(({ from, text }) => ({ from, text })) });
 
-  const start = () => { setStarted(true); setTurn(0); setLog([]); say(prompts[0]); };
+  const start = async () => {
+    setStarted(true); setFinished(false); setTurn(0); setLog([]); setError(null); setPhase('thinking'); callId.current += 1;
+    const mine = callId.current;
+    const first = await askCoach([]);
+    if (mine !== callId.current) return;
+    setLive(Boolean(first));
+    setPhase('idle');
+    say(callGreeting(coach.name), first?.question ?? prompts[0]);
+  };
+  const end = () => {
+    callId.current += 1;
+    clearTimeout(nextLine.current);
+    hush();
+    setStarted(false); setFinished(false); setCamOn(false); setLog([]); setPhase('idle');
+  };
+  useEffect(() => () => { callId.current += 1; clearTimeout(nextLine.current); }, []);
 
-  const process = useCallback(async (rec) => {
+  const process = async (rec) => {
     if (!rec) { setPhase('idle'); return; }
     setPhase('processing');
     setError(null);
+    const mine = callId.current;
     try {
       const r = await api('/api/ai/transcribe', { method: 'POST', body: audioForm(rec.blob) });
-      setLog((l) => [...l, { from: 'me', text: r.transcript, durationSec: rec.durationSec, wpm: r.metrics?.wpm }]);
-      setPhase('idle');
+      if (mine !== callId.current) return;
+      const reply = { from: 'me', text: r.transcript, durationSec: rec.durationSec, wpm: r.metrics?.wpm, take: r.take };
+      setLog((l) => [...l, reply]);
       const next = turn + 1;
       setTurn(next);
-      if (next < prompts.length) setTimeout(() => say(prompts[next]), 400);
-      else setTimeout(() => say('Thanks, that was a great chat. Save it to see your report.'), 400);
+      if (next >= turns) { setFinished(true); setPhase('idle'); say(CALL_END); return; }
+      const answer = live ? await askCoach([...log, reply]) : null;
+      if (mine !== callId.current) return;
+      setPhase('idle');
+      if (answer) { say(...[answer.reaction, answer.question].filter(Boolean)); return; }
+      // Mid-call the AI may stop answering. The written prompts carry on, as far as there are any left.
+      if (!prompts[next]) { setFinished(true); say(CALL_END); return; }
+      nextLine.current = setTimeout(() => say(prompts[next]), live ? 0 : 400);
     } catch (err) {
+      if (mine !== callId.current) return;
       setError(messageFor(err));
       setPhase('idle');
     }
-  }, [turn, prompts, say]);
-  useEffect(() => { processRef.current = process; }, [process]);
+  };
+  useEffect(() => { processRef.current = process; });
 
   const toggleMic = async () => {
     setError(null);
     if (phase === 'recording') return process(await recorder.stop());
-    window.speechSynthesis?.cancel();
-    setSpeaking(false);
+    hush();
     if (await recorder.start()) setPhase('recording');
   };
 
   const save = async () => {
+    hush();
     setPhase('saving');
     try {
-      const transcript = myTurns.map((m) => m.text).join(' ');
-      const durationSec = Math.round(myTurns.reduce((s, m) => s + (m.durationSec || 0), 0));
-      const { session, progress } = await api('/api/sessions', { method: 'POST', body: { transcript, mode: 'daily', topic: 'Call with AI', durationSec } });
-      rememberProgress(progress);
+      // What the coach had just said before each reply.
+      const question = askedInOrder(log.flatMap((m, i) => (m.from === 'me' ? [log[i - 1]?.text ?? ''] : [])));
+      const id = await judgeAndSave({ takes: myTurns.map((m) => m.take), question, mode: 'daily', topic: 'Call with AI' });
       await refreshUser();
-      router.push(`/report?id=${session.id}`);
+      router.push(`/report?id=${id}`);
     } catch (err) {
       setError(`${messageFor(err)} Your conversation is still here.`);
       setPhase('idle');
@@ -112,86 +133,77 @@ export default function AiConversationPage() {
   };
 
   const recording = phase === 'recording';
-  const busy = phase === 'processing' || phase === 'saving';
-  const orbState = recording ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle';
-  const status = recording ? `Listening · ${fmt(recorder.seconds)}` : phase === 'processing' ? 'Catching that…' : phase === 'saving' ? 'Saving…' : speaking ? 'Coach speaking' : finished ? 'Call finished' : started ? 'Your turn' : 'Ready when you are';
+  const busy = phase === 'processing' || phase === 'saving' || phase === 'thinking';
+  const callState = recording ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle';
+  const [title, hint] = phase === 'saving' ? ['Saving your call', 'This takes a few seconds']
+    : recording ? ['Listening', 'Press when you are done']
+      : busy ? [`${coach.name} is thinking`, 'One moment']
+        : speaking ? [`${coach.name} is speaking`, 'Press when you are ready'] : ['Your turn', 'Press and reply out loud'];
+  const line = log.findLast((m) => m.from === 'ai')?.text;
+  const mine = log.findLast((m) => m.from === 'me')?.text;
+  const openers = useMemo(() => Object.fromEntries(['coach', 'theme', 'view'].map((g) => [g, (on) => setOpen((now) => (on ? g : now === g ? null : now))])), []);
+  const gap = (name, groups, id, set) => ({ groups, value: pickFrom(groups, id), open: open === name, onOpen: openers[name], onPick: (o) => { set(o.id); setOpen(null); } });
 
   return (
-    <div className="bv-page">
-      <div>
-        <Link href="/daily-practice" className="bv-btn bv-btn--ghost bv-btn--sm" style={{ paddingLeft: 0 }}><ArrowLeft size={14} aria-hidden="true" /> Daily practice</Link>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 8 }}>
-          <h1 className="bv-h1">Call with AI</h1>
-          <span className="bv-badge" data-tone="warning">Preview</span>
-        </div>
-        <p className="bv-sub" style={{ marginTop: 6 }}>A relaxed back-and-forth to build quick, natural replies. In this preview the coach follows a short script.</p>
-      </div>
-
-      <div className={styles.layout}>
-        <section className={styles.call} aria-label="Conversation">
-          <div className={styles.stage}>
-            <InterviewerOrb state={orbState} level={recorder.level} size={170} label="AI coach" />
-            <span className={styles.state} data-state={orbState} role="status" aria-live="polite"><i aria-hidden="true" />{status}</span>
-          </div>
-
-          {!started ? (
-            <div className={styles.intro}>
-              <p className="bv-sub">Pick a theme, then start the call. Answer each question out loud.</p>
-              <div className={styles.themes} role="group" aria-label="Conversation theme">
-                {Object.entries(THEMES).map(([id, t]) => (
-                  <button key={id} type="button" className={styles.theme} aria-pressed={theme === id} onClick={() => setTheme(id)}>{t.label}</button>
-                ))}
-              </div>
-              <button type="button" className="bv-btn bv-btn--primary bv-btn--lg" onClick={start}><PhoneCall size={18} aria-hidden="true" /> Start call</button>
+    <div className={styles.call} data-started={started}>
+      <section className={styles.room} aria-label="Conversation">
+        {view === 'video' ? (
+          <InterviewerStage person={coach} face={face} role="AI coach" mode={callState} level={recorder.level} wide className={styles.stage} />
+        ) : (
+          <div className={styles.voice}>
+            <p>{coach.name}, AI coach</p>
+            <div className={styles.bars} data-state={callState} style={{ '--level': recording ? Math.min(1, recorder.level * 1.4) : 0 }} aria-hidden="true">
+              {Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--n': i, '--h': 0.35 + 0.65 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6)) }} />)}
             </div>
-          ) : (
+          </div>
+        )}
+        {camOn && <SelfView className={styles.cam} offClassName={styles.camOff} />}
+
+        <div className={styles.words}>
+          {!started ? (
             <>
-              <div className={styles.log} ref={logRef} aria-live="polite" aria-label="Conversation transcript">
-                {log.map((m, i) => (
-                  <div key={i} className={`${styles.msg} ${m.from === 'ai' ? styles.ai : styles.me}`}>
-                    <span className="sr-only">{m.from === 'ai' ? 'Coach: ' : 'You: '}</span>{m.text}
-                    {m.from === 'me' && m.wpm ? <span className={styles.meMeta}>{m.wpm} words per minute</span> : null}
-                  </div>
-                ))}
+              <Link href="/daily-practice" className="bv-btn bv-btn--ghost bv-back"><ArrowLeft size={16} aria-hidden="true" /> Daily practice</Link>
+              <h1 className="sr-only">Call with AI</h1>
+              <div className={styles.sentence}>
+                Call <Blank label="AI coach" {...gap('coach', COACHES, coach.id, (id) => { setCoach(INTERVIEWERS.find((p) => p.id === id)); saveInterviewer(id); })} />{' '}
+                to talk about <Blank label="Subject" {...gap('theme', SUBJECTS, theme, setTheme)} />{' '}
+                by <Blank label="Kind of call" {...gap('view', WAYS, view, setView)} />
               </div>
-              {error && <p className="bv-alert bv-alert--error" role="alert" style={{ margin: '0 20px 12px', display: 'flex', gap: 8 }}><AlertCircle size={16} aria-hidden="true" />{error}</p>}
-              <div className={styles.dock}>
-                {!finished ? (
-                  <>
-                    <button type="button" className="bv-btn bv-btn--ghost" onClick={() => { window.speechSynthesis?.cancel(); setStarted(false); setLog([]); }} disabled={busy}>
-                      <PhoneOff size={16} aria-hidden="true" /> End
-                    </button>
-                    <button type="button" className={styles.mic} data-recording={recording} onClick={toggleMic} disabled={busy}
-                      aria-pressed={recording} aria-label={recording ? 'Stop and send your reply' : 'Reply'}>
-                      {recording ? <Square size={22} fill="currentColor" aria-hidden="true" /> : <Mic size={26} aria-hidden="true" />}
-                    </button>
-                    <span className="bv-caption bv-num" style={{ minWidth: 64 }}>{Math.min(turn + 1, prompts.length)} of {prompts.length}</span>
-                  </>
-                ) : (
-                  <button type="button" className="bv-btn bv-btn--primary" onClick={save} disabled={busy || !myTurns.length}>
-                    {phase === 'saving' ? 'Saving…' : <><Check size={16} aria-hidden="true" /> Save and see report</>}
-                  </button>
-                )}
+              <div className={styles.go}>
+                <button type="button" className="bv-btn bv-btn--primary" onClick={start}><PhoneCall size={20} aria-hidden="true" /> Start call</button>
               </div>
             </>
+          ) : (
+            <>
+              <h1 className="sr-only">Call with {coach.name}</h1>
+              {mine && <p key={mine} className={`${styles.mine} bv-rise`}><span>You said</span><q>{mine}</q></p>}
+              <div aria-live="polite">{line ? <p key={line} className={styles.line} data-long={line.length > 90}><Words text={line} /></p> : <p className={styles.line}>Calling {coach.name}.</p>}</div>
+              {!live && line && !finished && <p className={styles.script}>{coach.name} is following a short script today. Your answers are scored the same way.</p>}
+            </>
           )}
-        </section>
+        </div>
+      </section>
 
-        <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="bv-card">
-            <h2 className="bv-h2" style={{ marginBottom: 8 }}>Tips for a natural call</h2>
-            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14, lineHeight: 1.5, color: 'var(--bv-t2)' }}>
-              {['Answer in two or three sentences, like a real chat.', 'Add one detail or example to each answer.', 'It is fine to pause and think. Silence beats "um".'].map((t) => (
-                <li key={t} style={{ display: 'flex', gap: 8 }}><Check size={15} aria-hidden="true" style={{ color: 'var(--bv-brand)', flexShrink: 0, marginTop: 2 }} />{t}</li>
-              ))}
-            </ul>
+      {started && (finished ? (
+        <div className={styles.done}>
+          <p>{error ? <span role="alert">{error}</span> : <><b>That was the whole call.</b> {myTurns.length} answers, ready for your report.</>}</p>
+          <button type="button" className="bv-btn bv-btn--primary" onClick={save} disabled={busy || !myTurns.length}>{phase === 'saving' ? 'Saving…' : <>Get my report <ArrowRight size={20} aria-hidden="true" /></>}</button>
+        </div>
+      ) : (
+        <AnswerBar
+          recorder={recorder} recording={recording} disabled={busy} onPress={toggleMic} startLabel="Reply" stopLabel="Stop and send your reply" title={title} hint={hint}
+          problem={(error || recorder.error) && <p className={styles.error} role="alert">{error || recorder.error}</p>}
+        >
+          <div className={styles.tools}>
+            {view === 'video' && (
+              <button type="button" className="bv-icon-btn" onClick={() => setCamOn((c) => !c)} aria-pressed={camOn} aria-label="Show my camera" title="Show my camera. Only you see it.">
+                {camOn ? <Video size={20} aria-hidden="true" /> : <VideoOff size={20} aria-hidden="true" />}
+              </button>
+            )}
+            <button type="button" className="bv-btn bv-btn--secondary" onClick={myTurns.length ? save : end} disabled={busy || recording}><PhoneOff size={18} aria-hidden="true" /> {myTurns.length ? 'End and save' : 'End'}</button>
           </div>
-          <div className="bv-card">
-            <h2 className="bv-h2" style={{ marginBottom: 6 }}>About this preview</h2>
-            <p className="bv-sub">Your replies are transcribed and scored like other sessions. Live, adaptive replies from the coach are coming next.</p>
-          </div>
-        </aside>
-      </div>
+        </AnswerBar>
+      ))}
     </div>
   );
 }

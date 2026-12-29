@@ -1,27 +1,56 @@
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-@media (max-width: 959px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+/* A call in the same room as an interview: the coach at the right, what was said on the wall at the left. */
+.call { display: flex; flex-direction: column; min-height: 100%; }
+.room { position: relative; display: flex; flex: 1 0 auto; flex-direction: column; min-height: 440px; }
+.room > .stage, .voice { position: absolute; inset: 0; }
+.words { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; align-items: flex-start; max-width: 54cqw; padding: 40px 0 clamp(32px, 15svh, 170px) clamp(24px, 4cqw, 88px); }
+.words > :global(.bv-back) { margin-left: -16px; }
+.sentence { margin: auto 0 0; max-width: 11em; font-size: clamp(32px, min(4.7cqw, 7.8svh), 88px); font-weight: 600; line-height: 1.34; letter-spacing: -0.015em; }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin: clamp(24px, 4.4svh, 44px) 0 auto; font-size: 18px; color: var(--bv-on-wall); }
+.go :global(.bv-btn) { height: 56px; padding: 0 26px; font-size: 18px; }
+.words > .mine, .words > h1 + div { margin-top: auto; }
+.words > .mine + div { margin-top: 0; }
+.words > :last-child:not(.go) { margin-bottom: auto; }
+.mine { max-width: 30em; margin-bottom: 24px; font-size: 18px; line-height: 1.5; color: var(--bv-on-wall); }
+.mine span { display: block; font-size: 16px; color: var(--bv-t2); }
+/* Long replies are cut short here. The report has every word. */
+.mine q { display: -webkit-box; overflow: hidden; quotes: none; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.line { max-width: 12em; font-size: clamp(32px, min(4.3cqw, 7.2svh), 80px); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+.line[data-long="true"] { max-width: 17em; font-size: clamp(26px, min(3cqw, 5.2svh), 56px); line-height: 1.18; letter-spacing: -0.012em; }
+.script { max-width: 28em; margin-top: 20px; font-size: 16px; color: var(--bv-on-wall); }
+.cam, .camOff { position: absolute; z-index: 1; top: 28px; right: 28px; }
+.cam { width: 168px; aspect-ratio: 4 / 3; border-radius: 6px; background: #0E1714; object-fit: cover; transform: scaleX(-1); }
+.camOff { font-size: 16px; }
 
-.call { display: flex; flex-direction: column; border-radius: var(--bv-r-xl); border: 1px solid var(--bv-border-subtle); background: radial-gradient(700px 360px at 50% 0%, color-mix(in srgb, var(--bv-brand) 9%, var(--bv-s1)), var(--bv-s1) 70%); overflow: hidden; min-height: 560px; }
-.stage { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 20px 16px; }
-.state { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--bv-s0); border: 1px solid var(--bv-border-subtle); font-size: 12px; font-weight: 500; color: var(--bv-t2); font-variant-numeric: tabular-nums; }
-.state i { width: 7px; height: 7px; border-radius: 50%; background: var(--bv-t3); }
-.state[data-state="listening"] i { background: var(--bv-error); }
-.state[data-state="speaking"] i, .state[data-state="thinking"] i { background: var(--bv-brand); }
+/* Voice only: the empty room, and the voice itself. */
+.voice { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 14px; padding: 9svh 0 0 54cqw; background: var(--bv-wall) var(--room-lamp) 100% 100% / cover no-repeat; }
+.voice p { font-size: 18px; font-weight: 600; }
+.bars { display: flex; align-items: center; justify-content: center; gap: 6px; width: min(80%, 380px); height: 17svh; }
+.bars i { flex: 1; max-width: 7px; height: 100%; border-radius: 4px; background: var(--bv-brand); transform: scaleY(calc(.05 + var(--level) * var(--h))); transition: transform 90ms linear; }
+.bars[data-state="speaking"] i { animation: talk 900ms ease-in-out calc(var(--n) * -137ms) infinite alternate; }
+@keyframes talk { from { transform: scaleY(calc(var(--h) * .22)); } to { transform: scaleY(calc(var(--h) * .85)); } }
+@media (prefers-reduced-motion: reduce) { .bars[data-state="speaking"] i { animation: none; transform: scaleY(calc(var(--h) * .5)); } }
 
-.log { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 20px 20px; max-height: 340px; overflow-y: auto; }
-.msg { max-width: 80%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.55; }
-.ai { align-self: flex-start; background: var(--bv-s2); border: 1px solid var(--bv-border-subtle); color: var(--bv-t1); border-bottom-left-radius: 4px; }
-.me { align-self: flex-end; background: color-mix(in srgb, var(--bv-brand) 16%, var(--bv-s2)); color: var(--bv-t1); border-bottom-right-radius: 4px; }
-.meMeta { display: block; margin-top: 4px; font-size: 11px; color: var(--bv-t3); }
+.tools { display: flex; flex: none; align-items: center; gap: 8px; }
+.tools :global(.bv-btn) { height: 48px; font-size: 16px; }
+.error { flex: 1; font-size: 16px; line-height: 1.45; color: var(--bv-error); }
+.done { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 136px; padding: 20px clamp(24px, 4cqw, 88px); background: var(--bv-s1); font-size: 18px; color: var(--bv-t2); }
+.done b { color: var(--bv-t1); font-weight: 600; }
+.done :global(.bv-btn) { flex: none; height: 56px; padding: 0 26px; font-size: 18px; }
 
-.dock { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 16px 20px; border-top: 1px solid var(--bv-border-subtle); background: var(--bv-s0); }
-.mic { width: 60px; height: 60px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--bv-brand); color: var(--bv-s0); box-shadow: 0 0 0 6px color-mix(in srgb, var(--bv-brand) 14%, transparent); transition: transform var(--bv-fast) var(--bv-ease); }
-.mic:hover:not(:disabled) { transform: scale(1.04); }
-.mic:disabled { opacity: .45; cursor: not-allowed; }
-.mic[data-recording="true"] { background: var(--bv-error); color: #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--bv-error) 18%, transparent); }
-
-.themes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.theme { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--bv-border); background: var(--bv-s1); color: var(--bv-t2); font: inherit; font-size: 14px; cursor: pointer; transition: border-color var(--bv-fast) var(--bv-ease), color var(--bv-fast) var(--bv-ease); }
-.theme:hover { border-color: var(--bv-border-strong); color: var(--bv-t1); }
-.theme[aria-pressed="true"] { border-color: var(--bv-brand); color: var(--bv-t1); background: color-mix(in srgb, var(--bv-brand) 12%, var(--bv-s1)); }
-.intro { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12px 24px 32px; text-align: center; }
+@media (max-width: 767px) {
+  .room { min-height: 0; }
+  .room > .stage, .voice { position: relative; inset: auto; flex: none; height: clamp(220px, 38svh, 380px); }
+  /* Before the call there are few words, so the person takes the rest of the screen. */
+  .call[data-started="false"] .words { flex: none; padding-bottom: 28px; }
+  .call[data-started="false"] .room > .stage, .call[data-started="false"] .voice { flex: 1 0 clamp(220px, 38svh, 380px); height: auto; }
+  .voice { gap: 10px; padding: 24px 20px; background-size: auto 100%; } .bars { height: 90px; }
+  .words { max-width: none; padding: 18px 20px 24px; }
+  .sentence { margin: 8px 0 0; font-size: clamp(28px, 8.4vw, 38px); }
+  .go { width: 100%; margin: 20px 0 0; } .go :global(.bv-btn) { width: 100%; }
+  .words > .mine, .words > h1 + div { margin-top: 0; }
+  .mine { margin-bottom: 12px; font-size: 16px; } .mine q { -webkit-line-clamp: 2; }
+  .line { font-size: clamp(26px, 7.6vw, 34px); } .line[data-long="true"] { font-size: clamp(21px, 6vw, 28px); }
+  .tools { grid-column: 1 / -1; justify-content: space-between; }
+  .cam { top: 14px; right: 14px; width: 88px; }
+  .done { flex-direction: column; align-items: stretch; gap: 14px; min-height: 0; }
+}
