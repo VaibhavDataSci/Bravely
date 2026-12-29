@@ -65,11 +65,12 @@ export function AuthFrame({ children }) {
       <main className="bv-auth-main">{children}</main>
 
       <style>{`
-        .bv-auth { display: flex; height: 100svh; width: 100%; overflow: hidden; background: var(--bv-lines) 100% 100% / 74vw auto no-repeat, var(--bv-s0); }
-        .bv-auth-aside { position: relative; display: none; flex: 0 0 46%; flex-direction: column; gap: clamp(48px, 11vh, 120px); padding: 36px 48px; overflow: hidden; background: var(--bv-s3); }
+        .bv-auth { display: flex; height: 100svh; width: 100%; overflow: hidden; background: var(--bv-lines) 100% 100% / max(74vw, 1100px) auto no-repeat, var(--bv-s0); }
+        .bv-auth-aside { position: relative; display: none; flex: 0 0 46%; flex-direction: column; gap: clamp(32px, 9svh, 120px); padding: 36px 48px; overflow: hidden; background: var(--bv-s3); }
+        .bv-auth-aside > picture { position: absolute; inset: 0; }
         .bv-auth-brand { position: relative; display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; font-size: 19px; font-weight: 700; color: var(--bv-t1); text-decoration: none; letter-spacing: -0.02em; }
         .bv-auth-hero { position: relative; }
-        .bv-auth-hero h1 { max-width: 7em; font-size: clamp(44px, 4.8vw, 76px); font-weight: 740; line-height: 1; letter-spacing: -0.04em; }
+        .bv-auth-hero h1 { max-width: 7em; font-size: clamp(44px, min(4.8vw, 9.4svh), 76px); font-weight: 740; line-height: 1; letter-spacing: -0.04em; }
         .bv-auth-hero p { max-width: 24em; margin-top: 18px; font-size: 18px; line-height: 1.5; color: color-mix(in srgb, var(--bv-t1) 45%, var(--bv-t2)); }
         .bv-auth-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; font-size: 15px; color: var(--bv-t2); text-decoration: none; margin-bottom: 8px; }
         .bv-auth-back:hover { color: var(--bv-t1); }
@@ -95,6 +96,7 @@ export function AuthFrame({ children }) {
         .bv-auth-switch button { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--bv-brand); cursor: pointer; }
         .bv-auth-switch button:hover { color: var(--bv-brand-hover); }
         @media (min-width: 900px) { .bv-auth-aside { display: flex; } }
+        @media (max-height: 640px) { .bv-auth-aside { gap: 18px; padding-top: 24px; } }
       `}</style>
     </div>
   );
