@@ -1,4 +1,4 @@
-.today { width: min(280px, 100%); margin-top: 14px; }
+.today { width: min(340px, 100%); margin-top: 14px; }
 .today p { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .today span { display: block; height: 6px; margin-top: 8px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--bv-t1) 16%, transparent); }
 .today i { display: block; height: 100%; border-radius: 3px; background: var(--bv-brand); transform: scaleX(var(--part)); transform-origin: 0 50%; }

@@ -141,9 +141,9 @@ export default function InterviewSetupPage() {
             <label><input type="checkbox" role="switch" className={styles.switch} checked={useSaved} onChange={(e) => setUseSaved(e.target.checked)} /> The interviewer can read <b>{savedResume.filename}</b></label>
           </p>
         ) : savedResume === null ? (
-          <p>
-            <button type="button" className={styles.link} disabled={reading} onClick={() => fileInputRef.current?.click()}>{reading ? 'Reading…' : 'Add a resume'}</button> for suggestions here, or{' '}
-            <Link href="/profile">save one in your profile</Link> so the interviewer can read it.
+          <p className={styles.two}>
+            <span><button type="button" className={styles.link} disabled={reading} onClick={() => fileInputRef.current?.click()}>{reading ? 'Reading…' : 'Add a resume'}</button> for suggestions here</span>
+            <span><Link href="/profile">Save one</Link> for the interviewer to read</span>
           </p>
         ) : null}
         {savedFailed && <p>Could not load your saved resume, so it is off for this interview.</p>}

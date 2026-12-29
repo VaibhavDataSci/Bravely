@@ -5,8 +5,11 @@
 .sentence { z-index: 2; max-width: 17em !important; margin-top: clamp(28px, 10svh, 130px); font-size: clamp(30px, min(4.3cqw, 7.2svh), 82px); font-weight: 600; line-height: 1.38; letter-spacing: -0.015em; text-wrap: pretty; }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: clamp(24px, 4.4svh, 44px); font-size: 18px; color: var(--bv-on-wall); }
 .go :global(.bv-btn) { height: 56px; padding: 0 26px; font-size: 18px; }
-.resume { margin-top: 26px; font-size: 16px; line-height: 1.5; color: var(--bv-on-wall); }
-.resume p { max-width: 34em; }
+.resume { margin-top: 20px; font-size: 16px; line-height: 1.5; color: var(--bv-on-wall); }
+.resume p { max-width: 38em; }
+/* Two short lines, so they end before the chair. A narrow wall has room for one line above it. */
+.two { display: flex; flex-direction: column; }
+@container (min-width: 700px) and (max-width: 999px) { .two { flex-flow: row wrap; gap: 0 18px; font-size: 15px; } }
 .resume :global(.bv-icon-btn) { vertical-align: middle; }
 .resume b { font-weight: 600; color: var(--bv-t1); overflow-wrap: anywhere; }
 .resume label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; }

@@ -182,6 +182,8 @@ button, input, select, textarea { font-family: inherit; }
 .bv-nav-list { list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .bv-nav-list--second { margin-top: 18px; }
 .bv-nav-item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 9px; color: var(--bv-t2); font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--bv-fast) var(--bv-ease), color var(--bv-fast) var(--bv-ease); }
+/* The 2 px between two links belong to them, so the highlight never blinks on the way down. */
+.bv-nav-item::before { content: ""; position: absolute; inset: -1px 0; border-radius: inherit; }
 .bv-nav-item:hover { background: var(--bv-glass-hover); color: var(--bv-t1); }
 .bv-nav-item[data-active="true"] { background: var(--bv-s3); color: var(--bv-t1); font-weight: 600; }
 .bv-nav-item[data-active="true"] svg { color: var(--bv-brand); }
