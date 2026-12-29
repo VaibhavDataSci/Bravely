@@ -15,32 +15,11 @@
 .words h1[data-long="true"] { max-width: 15em; font-size: clamp(30px, min(3.4vw, 6svh), 64px); line-height: 1.13; }
 .reaction { max-width: 26em; margin-bottom: 16px; font-size: 21px; line-height: 1.4; color: var(--bv-on-wall); }
 .waiting { font-size: clamp(36px, min(4.4vw, 7.6svh), 84px); font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; color: var(--bv-on-wall); }
-.hint { max-width: 26em; margin-top: 22px; font-size: clamp(18px, 1.4vw, 23px); line-height: 1.45; color: var(--bv-on-wall); }
-.repeat { display: inline-flex; align-items: center; gap: 9px; margin-top: 14px; padding: 8px 0; border: 0; background: none; color: var(--bv-t1); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
-.repeat:hover { text-decoration: underline; text-underline-offset: 4px; }
-.main[data-reviewed="true"] .words { max-height: 100%; }
-.main[data-reviewed="true"] h1 { max-width: 22em; font-size: clamp(24px, 2.2vw, 40px); line-height: 1.18; letter-spacing: -0.012em; }
-.said { width: 100%; min-height: 120px; margin-top: 24px; padding: 26px 32px 30px; overflow-y: auto; border-radius: 6px; background: var(--bv-s1); box-shadow: var(--bv-paper-shadow); }
-.said h2 { font-size: 16px; font-weight: 400; color: var(--bv-t3); }
-.said p { max-width: 34em; margin-top: 6px; font-size: clamp(18px, 1.35vw, 23px); line-height: 1.65; white-space: pre-line; }
-.said mark { padding: 0 3px; margin: 0 -1px; background: var(--bv-gold-soft); color: inherit; }
+.hint { max-width: 26em; margin-top: 22px; font-size: clamp(18px, 1.4vw, 23px); line-height: 1.45; color: var(--bv-on-wall); text-wrap: balance; }
 .cam { position: absolute; z-index: 1; top: 84px; right: clamp(24px, 4vw, 88px); width: 168px; border-radius: 6px; background: var(--bv-s3); aspect-ratio: 4 / 3; object-fit: cover; transform: scaleX(-1); }
 .camOff { position: absolute; z-index: 1; top: 84px; right: clamp(24px, 4vw, 88px); font-size: 16px; }
 
 .panel { position: relative; z-index: 2; flex: none; padding-bottom: env(safe-area-inset-bottom); background: var(--bv-s1); }
-.again { flex: none; height: 48px; font-size: 16px; }
-.done { display: flex; align-items: center; gap: 14px; min-height: 136px; padding: 20px clamp(24px, 4vw, 88px); }
-.done button { flex: none; height: 56px; padding: 0 24px; font-size: 17px; }
-.result { flex: 1; min-width: 0; }
-.result dl { display: flex; gap: 16px clamp(28px, 4vw, 72px); }
-.result dt { font-size: 16px; color: var(--bv-t2); }
-.result dd { font-size: 24px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.result small { margin-left: 8px; font-size: 15px; font-weight: 400; color: var(--bv-t3); }
-.result p { margin-top: 4px; font-size: 16px; color: var(--bv-warning); }
-.toast { position: absolute; left: 50%; bottom: calc(100% + 24px); display: flex; gap: 22px; padding: 12px 16px 12px 18px; border-radius: 6px; background: var(--bv-t1); color: var(--bv-s0); white-space: nowrap; transform: translateX(-50%); }
-.toast button { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.toast button:focus-visible { outline-color: var(--bv-s0); }
-.error { flex: 1; font-size: 17px; line-height: 1.45; color: var(--bv-error); }
 
 .dialog { width: min(500px, calc(100vw - 40px)); margin: auto; padding: 28px; border: 0; border-radius: 10px; background: var(--bv-s2); color: var(--bv-t1); box-shadow: var(--bv-shadow-pop); }
 .dialog::backdrop { background: rgba(6, 16, 12, .55); }
@@ -64,19 +43,9 @@
   .words { max-width: none; margin: 0; padding: 20px 20px 24px; }
   .words h1 { font-size: clamp(27px, 8vw, 36px); }
   .words h1[data-long="true"] { font-size: clamp(23px, 6.4vw, 30px); }
-  .main .words, .main[data-reviewed="true"] .words { flex: none; max-height: none; min-height: auto; }
-  .main[data-reviewed="true"] h1 { font-size: 22px; }
+  .main .words { flex: none; max-height: none; min-height: auto; }
   .waiting { font-size: 28px; }
   .reaction { margin-bottom: 8px; font-size: 18px; }
   .hint { margin-top: 10px; font-size: 17px; }
-  .repeat { margin-top: 4px; }
-  .said { min-height: 0; margin-top: 16px; padding: 18px 20px 20px; overflow: visible; }
   .cam, .camOff { top: 64px; right: 14px; } .cam { width: 88px; }
-  .again { grid-column: 1 / -1; }
-  .done { flex-wrap: wrap; gap: 10px; min-height: 0; padding: 16px 20px; }
-  .result { flex: 1 0 100%; }
-  .result dl { justify-content: space-between; gap: 12px; }
-  .result dt { font-size: 14px; } .result dd { font-size: 18px; } .result small { display: none; }
-  .done button { flex: 1; height: 54px; padding: 0 12px; }
-  .toast { right: 12px; left: 12px; justify-content: space-between; transform: none; }
 }

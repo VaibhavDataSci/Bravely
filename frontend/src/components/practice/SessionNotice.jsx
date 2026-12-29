@@ -6,7 +6,7 @@ const NOTICES = {
   ask: {
     icon: Mic,
     title: 'Next, your browser will ask for the microphone',
-    body: 'Bravely listens only while you record an answer.',
+    body: 'It stays on during the talk, so you never have to press anything to speak. Only your answers are recorded.',
     steps: [[FileText, 'Groq, our speech service, turns your voice into text.'], [Trash2, 'Bravely doesn’t keep the recording.'], [TrendingUp, 'The text is saved in your reports.']],
   },
   blocked: {
@@ -19,6 +19,9 @@ const NOTICES = {
   unsupported: { icon: MicOff, title: 'This browser can’t record audio', body: 'Open Bravely in a recent version of Chrome, Edge, Firefox or Safari.' },
   failed: { icon: MicOff, title: 'The microphone didn’t start', body: 'Another app may be using it. Close that app, then try again.' },
   unsent: { icon: WifiOff, title: 'Your answer didn’t send' },
+  unsaved: { icon: WifiOff, title: 'Your report didn’t save' },
+  away: { icon: Mic, title: 'Are you still there?', body: 'It was quiet for a while, so the microphone is off. Your question is waiting for you.' },
+  unheard: { icon: MicOff, title: 'We can’t make out your words', body: 'Move closer to the microphone, or check that the right one is chosen in your browser.' },
 };
 
 /** A full-screen explanation inside the interview: what happened, and what to do now. */

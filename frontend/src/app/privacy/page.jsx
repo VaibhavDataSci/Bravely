@@ -24,9 +24,9 @@ const Glance = (
 const SECTIONS = [
   { id: 'voice', title: 'Your voice', body: (
     <>
-      <p>The microphone is on while you record an answer, test it in setup, or are in a call. The test in setup never leaves your device. In an interview or a call with AI, your camera picture stays on your device too.</p>
+      <p>The microphone is on while you record an answer, test it in setup, or are in a call. In an interview or a call with AI it stays on the whole time, so you can just talk. Only your turns are recorded and sent, not the interviewer’s. The test in setup never leaves your device. In an interview or a call with AI, your camera picture stays on your device too.</p>
       <p>An answer goes to our server, which passes it to Groq to be written down. Our server holds it only while that happens and never saves it.</p>
-      <p>Some of the interviewer’s lines are read by the voice in your browser. A few browsers use an online voice for this, so the line may go to the company that makes your browser.</p>
+      <p>The interviewer’s lines are recordings, or are spoken by our own server. If neither works, the voice in your browser reads the line. A few browsers use an online voice for this, so the line may go to the company that makes your browser.</p>
     </>
   ) },
   { id: 'words', title: 'Your words', body: (
