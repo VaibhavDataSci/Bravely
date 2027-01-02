@@ -33,7 +33,10 @@ export function countFillers(tokens) {
   const hard = tokens.filter((t) => HARD_FILLERS.includes(t)).length;
   const phrases = FILLER_PHRASES.reduce((sum, p) => sum + countPhrase(tokens, p), 0);
   const soft = tokens.filter((t) => SOFT_FILLERS.includes(t)).length;
-  return { hard, phrases, soft, counted: hard + phrases };
+  // Which ones, the most used first.
+  const list = [...HARD_FILLERS.map((f) => [f, tokens.filter((t) => t === f).length]), ...FILLER_PHRASES.map((p) => [p, countPhrase(tokens, p)])]
+    .filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([said, times]) => ({ said, times }));
+  return { hard, phrases, soft, counted: hard + phrases, list };
 }
 
 // Moving-average type-token ratio: unlike plain TTR it does not fall just because the answer is longer.

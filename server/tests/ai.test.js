@@ -16,6 +16,8 @@ test('countFillers counts hesitations and phrases, reports soft fillers separate
   assert.equal(f.phrases, 2);    // you know, sort of
   assert.equal(f.counted, 4);
   assert.equal(f.soft, 2);       // basically, like (never penalised)
+  assert.deepEqual(countFillers(tokenize('um well um you know uh um')).list, [{ said: 'um', times: 3 }, { said: 'uh', times: 1 }, { said: 'you know', times: 1 }]);
+  assert.deepEqual(countFillers(tokenize('a clean answer')).list, []);
 });
 
 test('a phrase is not counted when its words are not adjacent', () => {
