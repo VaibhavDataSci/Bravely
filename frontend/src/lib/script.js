@@ -11,6 +11,33 @@ export const TALK = {
   again: 'Sorry, I did not catch that. Could you say it again?',
   next: 'Thank you. Let us move on.',
   end: 'Thank you, that was my last question. I am preparing your report now.',
+  yours: 'We have a few minutes left. What would you like to ask me?',
+  more: 'What else would you like to know?',
+  over: 'That is all the time we have. Thank you for talking with me. I am preparing your report now.',
+};
+
+/** More written questions for a long interview, by its part. They are only used while the AI cannot answer. */
+export const SPARE = {
+  hello: [['Tell me about yourself.', 'explain']],
+  resume: [
+    ['Tell me about a piece of work you are proud of. What was your own part in it?', 'story'],
+    ['What was the hardest decision in that work, and why did you choose that way?', 'story'],
+    ['What went wrong along the way, and what did you do about it?', 'story'],
+    ['If you did that work again today, what would you change?', 'explain'],
+    ['Tell me about a time you had to learn something quickly.', 'story'],
+  ],
+  focus: [
+    ['How do you check that your work is correct before you share it?', 'explain'],
+    ['Tell me about a time you explained something difficult in simple words.', 'story'],
+    ['How do you decide what to do first when everything is urgent?', 'explain'],
+    ['Which tool do you use most, and what are its limits?', 'explain'],
+    ['How do you find the cause when something suddenly stops working?', 'explain'],
+  ],
+  case: [
+    ['A result you shared last week turns out to be wrong, and people already used it. What do you do?', 'design'],
+    ['You have half the time you asked for. How do you change your plan?', 'design'],
+    ['Two people you work with want opposite things. How do you move on?', 'design'],
+  ],
 };
 
 /** Interview questions by role: the question, then the kind of answer it needs. */
