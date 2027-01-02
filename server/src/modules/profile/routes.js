@@ -6,7 +6,7 @@ const uploadLimit = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } 
 const UPLOAD_ERRORS = {
   FST_REQ_FILE_TOO_LARGE: [413, 'file_too_large', 'The file is larger than 5 MB'],
   FST_FILES_LIMIT: [400, 'one_file_only', 'Upload one file at a time'],
-  FST_INVALID_MULTIPART_CONTENT_TYPE: [400, 'no_file', 'Choose a PDF or TXT file'],
+  FST_INVALID_MULTIPART_CONTENT_TYPE: [400, 'no_file', 'Choose a PDF, Word or TXT file'],
 };
 
 async function uploadedFile(request) {
@@ -34,7 +34,7 @@ export default async function (fastify, opts) {
   }, async (request, reply) => {
     try {
       const file = await uploadedFile(request);
-      if (!file) throw new ResumeError(400, 'no_file', 'Choose a PDF or TXT file');
+      if (!file) throw new ResumeError(400, 'no_file', 'Choose a PDF, Word or TXT file');
       const filename = cleanName(file.filename);
       const text = await readResume(file.buffer, filename);
       const skills = findSkills(text);

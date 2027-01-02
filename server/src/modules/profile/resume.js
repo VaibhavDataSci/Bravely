@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import { docxText, isZip } from './docx.js';
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 const MAX_TEXT_CHARS = 20000;
@@ -17,7 +18,7 @@ export class ResumeError extends Error {
   }
 }
 
-const unreadable = (message = 'We could not read this file. Upload another PDF, or a TXT file.') =>
+const unreadable = (message = 'We could not read this file. Upload another PDF or Word file, or a TXT file.') =>
   new ResumeError(422, 'unreadable_resume', message);
 
 let parsing = 0;
@@ -54,13 +55,16 @@ async function pdfText(buffer) {
   }
 }
 
-/** The text of an uploaded PDF or TXT, judged by its content rather than its name. */
+/** The text of an uploaded PDF, Word file (.docx) or TXT, judged by its content rather than its name. */
 export async function readResume(buffer, filename) {
   let text;
+  const unsupported = new ResumeError(415, 'unsupported_file', 'Upload a PDF, a Word file (.docx) or a TXT file');
   if (buffer.subarray(0, 5).toString('latin1') === '%PDF-') {
     text = await pdfText(buffer);
+  } else if (isZip(buffer)) {
+    try { text = docxText(buffer); } catch { throw unreadable(); }
+    if (text === null) throw unsupported;
   } else {
-    const unsupported = new ResumeError(415, 'unsupported_file', 'Upload a PDF or a TXT file');
     if (!/\.txt$/i.test(filename)) throw unsupported;
     try {
       text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);

@@ -1,7 +1,7 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createDeflate } from 'node:zlib';
+import { createDeflate, deflateRawSync } from 'node:zlib';
 import { once } from 'node:events';
 
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
@@ -54,6 +54,18 @@ https://github.com/meera-codes linkedin.com/in/meera-i meeraiyer.dev @meera_code
 Summary: Meera is a backend engineer, 2019 - 2023, at Acme.
 Skills: Python, C++, C#, R, Go, Node.js, React, PostgreSQL, Docker, Socket.io, Communication
 `;
+
+const DOC = 'word/document.xml';
+/** A zip with one file in it, as small as the format allows. */
+function zip(name, text) {
+  const data = deflateRawSync(Buffer.from(text));
+  const head = (signature, size, at) => { const b = Buffer.alloc(size); b.writeUInt32LE(signature, 0); b.writeUInt16LE(8, at); b.writeUInt32LE(data.length, at + 10); b.writeUInt32LE(Buffer.byteLength(text), at + 14); b.writeUInt16LE(name.length, at + 18); return b; };
+  const file = Buffer.concat([head(0x04034b50, 30, 8), Buffer.from(name), data]);
+  const directory = Buffer.concat([head(0x02014b50, 46, 10), Buffer.from(name)]);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(directory.length, 12); end.writeUInt32LE(file.length, 16);
+  return Buffer.concat([file, directory, end]);
+}
 
 test('skills are matched as whole names', () => {
   const found = findSkills(RESUME);
@@ -160,6 +172,10 @@ describe('resume API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () => 
       ['binary as txt', 'cv.txt', png, 415, 'unsupported_file'],
       ['text as pdf', 'cv.pdf', 'plain words', 415, 'unsupported_file'],
       ['wrong type', 'cv.docx', 'plain words', 415, 'unsupported_file'],
+      ['another kind of zip', 'cv.docx', zip('xl/workbook.xml', '<w/>'), 415, 'unsupported_file'],
+      ['damaged word file', 'cv.docx', zip(DOC, '<w:t>x</w:t>').subarray(0, 60), 422, 'unreadable_resume'],
+      ['empty word file', 'cv.docx', zip(DOC, '<w:document><w:p/></w:document>'), 422, 'unreadable_resume'],
+      ['word file that unpacks to something huge', 'cv.docx', zip(DOC, ' '.repeat(40 * 1024 * 1024)), 422, 'unreadable_resume'],
       ['oversized', 'cv.txt', 'a'.repeat(5 * 1024 * 1024 + 1), 413, 'file_too_large'],
       ['two files', ['a.txt', 'b.txt'], 'python', 400, 'one_file_only'],
       ['no file', [], '', 400, 'no_file'],
@@ -173,6 +189,15 @@ describe('resume API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () => 
     const notMultipart = await call('POST', '/api/profile/resume', 'other', { payload: { a: 1 } });
     assert.equal(notMultipart.json().code, 'no_file');
     assert.deepEqual((await call('GET', '/api/profile/resume', 'other')).json(), { resume: null });
+  });
+
+  test('a Word file is read, with its tables and without text that was deleted', async () => {
+    const p = (words) => `<w:p w:rsidR="1"><w:r><w:rPr><w:b/></w:rPr>${words}</w:r></w:p>`;
+    const body = p('<w:t>Data analyst &amp; more</w:t>') + `<w:tbl><w:tc>${p('<w:t>Pyt</w:t><w:t xml:space="preserve">hon</w:t>')}</w:tc><w:tc>${p('<w:t>SQL</w:t>')}</w:tc></w:tbl>`
+      + p('<w:delText>Kafka</w:delText>') + `<mc:AlternateContent><mc:Choice>${p('<w:t>Power BI</w:t>')}</mc:Choice><mc:Fallback>${p('<w:t>Docker</w:t>')}</mc:Fallback></mc:AlternateContent>`;
+    const res = await upload('anyone', 'cv.docx', zip(DOC, `<?xml version="1.0"?><w:document><w:body>${body}</w:body></w:document>`), { query: '?save=false' });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual([...res.json().resume.skills].sort(), ['power bi', 'python', 'sql']);
   });
 
   test('only the first 30 pages are read', async () => {
