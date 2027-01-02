@@ -10,7 +10,9 @@ describe('resume', () => {
   it('accepts only PDF and TXT up to 5 MB', () => {
     expect(resumeFileError(file('cv.pdf'))).toBe('');
     expect(resumeFileError(file('CV.TXT', MAX_RESUME_BYTES))).toBe('');
-    expect(resumeFileError(file('cv.docx'))).toMatch(/PDF or TXT/);
+    expect(resumeFileError(file('cv.docx'))).toBe('');
+    expect(resumeFileError(file('cv.doc'))).toMatch(/old Word file/);
+    expect(resumeFileError(file('cv.png'))).toMatch(/PDF, Word or TXT/);
     expect(resumeFileError(file('cv.pdf', MAX_RESUME_BYTES + 1))).toMatch(/5 MB/);
     expect(resumeFileError(file('cv.txt', 0))).toMatch(/empty/);
   });

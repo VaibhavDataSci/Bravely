@@ -1,11 +1,12 @@
 import { api } from '@/lib/api';
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
-export const RESUME_ACCEPT = '.pdf,.txt,application/pdf,text/plain';
+export const RESUME_ACCEPT = '.pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain';
 
 /** Why this file cannot be uploaded, or '' when it can. The server checks the content again. */
 export function resumeFileError(file) {
-  if (!/\.(pdf|txt)$/i.test(file.name)) return 'Use a PDF or TXT file.';
+  if (/\.doc$/i.test(file.name)) return 'This is an old Word file. Save it as .docx or PDF, then try again.';
+  if (!/\.(pdf|docx|txt)$/i.test(file.name)) return 'Use a PDF, Word or TXT file.';
   if (file.size > MAX_RESUME_BYTES) return 'That file is over 5 MB.';
   if (file.size === 0) return 'That file is empty.';
   return '';

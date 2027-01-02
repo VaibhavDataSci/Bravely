@@ -77,7 +77,7 @@ export default function ResumeCard() {
           onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files?.[0]); }}>
           <span className="bv-icon-tile" aria-hidden="true"><Upload size={20} /></span>
           <strong>{busy ? 'Reading your resume…' : 'Add your resume'}</strong>
-          <span>PDF or TXT, up to 5 MB</span>
+          <span>PDF, Word or TXT, up to 5 MB</span>
         </button>
       )}
 
