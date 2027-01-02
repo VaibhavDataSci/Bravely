@@ -22,6 +22,7 @@
 
 # copied from node_modules by scripts/copy-python.mjs
 /public/python/
+/public/watch/lib/
 
 # misc
 .DS_Store
