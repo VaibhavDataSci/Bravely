@@ -38,7 +38,7 @@ export const asTitle = (question) => question.replace(/\.$/, '');
 
 /** The setup for the interview after a full sheet. It keeps the job picked last time, and opens with the question on the sheet. */
 export function chairConfig(question, saved) {
-  return { ...(saved?.role ? saved : { role: 'Any job' }), interviewRound: 'hr', roundName: 'HR', interviewContext: undefined, opening: question };
+  return { ...(saved?.role ? saved : { role: 'Any job' }), interviewRound: 'hr', roundName: 'HR', interviewContext: undefined, minutes: undefined, opening: question };
 }
 
 const CONFIG_KEY = 'aia_session_config';

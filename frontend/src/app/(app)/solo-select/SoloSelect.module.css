@@ -2,7 +2,7 @@
 .scene:global(.bv-scene[data-full="true"]) :global(.bv-scene-in) { justify-content: flex-start; gap: 0; padding: 40px clamp(24px, 4cqw, 88px) 34svh; }
 .scene :global(.bv-scene-in) > * { max-width: none; }
 .scene :global(.bv-scene-in) > :not(:first-child) { position: relative; }
-.sentence { z-index: 2; max-width: 17em !important; margin-top: clamp(28px, 10svh, 130px); font-size: clamp(30px, min(4.3cqw, 7.2svh), 82px); font-weight: 600; line-height: 1.38; letter-spacing: -0.015em; text-wrap: pretty; }
+.sentence { z-index: 2; max-width: 17em !important; margin-top: clamp(16px, 5svh, 84px); font-size: clamp(28px, min(3.9cqw, 6.2svh), 76px); font-weight: 600; line-height: 1.38; letter-spacing: -0.015em; text-wrap: pretty; }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: clamp(24px, 4.4svh, 44px); font-size: 18px; color: var(--bv-on-wall); }
 .go :global(.bv-btn) { height: 56px; padding: 0 26px; font-size: 18px; }
 .resume { margin-top: 20px; font-size: 16px; line-height: 1.5; color: var(--bv-on-wall); }

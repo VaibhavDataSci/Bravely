@@ -103,7 +103,7 @@ function Loading() {
 }
 
 const FIRST_STEPS = [
-  { href: '/solo-select', look: 'pair', title: 'Practice interview', desc: 'Three spoken questions', minutes: 'About 6 min' },
+  { href: '/solo-select', look: 'pair', title: 'Practice interview', desc: 'Talk with an AI interviewer', minutes: '30 to 90 min' },
   { href: '/peer-practice', look: 'peer', title: 'Practise with someone', desc: 'A live video interview', minutes: 'You choose' },
   { href: '/coding', look: 'code', title: 'Coding round', desc: 'Solve and explain it', minutes: 'Up to 45 min' },
 ];

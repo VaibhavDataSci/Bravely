@@ -8,6 +8,7 @@ import { Scene } from '@/components/Scene';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError } from '@/lib/api';
 import { LEVELS as CAREER, getPrefs } from '@/lib/prefs';
+import { TIMES, partsOf, usualTime } from '@/lib/plan';
 import { getResume, RESUME_ACCEPT, resumeFileError, uploadResume } from '@/lib/resume';
 import {
   EXPERIENCE_LEVELS, INTERVIEW_ROUNDS, CONTEXT_TOOLTIPS, ROLE_CATEGORIES,
@@ -22,6 +23,8 @@ const ROUNDS = INTERVIEW_ROUNDS.map((r) => ({ ...r, short: ROUND_WORDS[r.id][0],
 const FOCUS_WORDS = { General: 'the basics', FAANG: 'big tech', Startup: 'startups', 'Product-Based': 'product companies', 'Service-Based': 'service companies', Enterprise: 'large companies', 'FAANG PM': 'big tech', 'Startup PM': 'startups', Azure: 'Azure' };
 const plain = (word) => (/^[A-Z][a-z]+(-[A-Z][a-z]+)*$/.test(word) ? word.toLowerCase() : word);
 const asOption = (name) => ({ id: name, name, desc: CONTEXT_TOOLTIPS[name], short: FOCUS_WORDS[name] || name.split(' ').map(plain).join(' ') });
+const TIME_WORDS = { 30: 'A first interview', 60: 'A full round', 90: 'A long final round' };
+const TIME_OPTIONS = TIMES.map((t) => ({ id: t, name: `${t} minutes`, short: `${t} minutes`, desc: TIME_WORDS[t] }));
 const GAPS = { 4: 'Fill in the four gaps', 3: 'Fill in the three gaps', 2: 'Fill in the two gaps', 1: 'One gap left' };
 const NEXT = { role: 'level', level: 'round', round: 'context', context: null };
 
@@ -35,6 +38,9 @@ export default function InterviewSetupPage() {
   const [level, setLevel] = useState(() => { const said = CAREER.find((l) => l.id === getPrefs(user).level); return LEVELS.find((l) => l.id === said?.interview) ?? null; });
   const [round, setRound] = useState(null);
   const [context, setContext] = useState(null);
+  // The usual time for the level, until another one is picked.
+  const [picked, setPicked] = useState(null);
+  const minutes = picked ?? usualTime(level?.id ?? 'fresher');
   const [open, setOpen] = useState(null);
 
   // undefined while loading, null when nothing is saved.
@@ -83,6 +89,8 @@ export default function InterviewSetupPage() {
   const openers = useMemo(() => Object.fromEntries(Object.keys(NEXT).map((gap) => [gap, (on) => setOpen((now) => (on ? gap : now === gap ? null : now))])), []);
   const gap = useCallback((name) => ({ value: chosen[name], open: open === name, onOpen: openers[name], onPick: (v) => choose(name, v) }), [role, level, round, context, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const gapTime = { value: TIME_OPTIONS.find((t) => t.id === minutes), open: open === 'time', onOpen: useCallback((on) => setOpen((now) => (on ? 'time' : now === 'time' ? null : now)), []), onPick: (t) => { setPicked(t.id); setOpen(null); } };
+
   const attachResume = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -100,11 +108,14 @@ export default function InterviewSetupPage() {
   };
 
   const ready = Boolean(role && level && round && context);
+  const coding = round?.id === 'coding';
+  const plan = ready && !coding ? partsOf({ minutes, interviewRound: round.id, interviewContext: context.id, useResume: savedOn }).slice(1).map((p) => p.label) : [];
   const start = () => {
     if (!ready) return;
     if (activeResume) sessionStorage.setItem('aia_session_resume', JSON.stringify(activeResume));
     else sessionStorage.removeItem('aia_session_resume');
     sessionStorage.setItem('aia_session_config', JSON.stringify({
+      minutes: coding ? undefined : minutes,
       role: role.name,
       roleId: role.id,
       experienceLevel: level.id,
@@ -114,7 +125,7 @@ export default function InterviewSetupPage() {
       roundName: round.name,
       useResume: savedOn,
     }));
-    router.push(round.id === 'coding' ? '/coding' : '/solo-session');
+    router.push(coding ? '/coding' : '/solo-session');
   };
 
   return (
@@ -126,10 +137,11 @@ export default function InterviewSetupPage() {
         <div>My level: <Blank label="Experience level" empty="choose a level" groups={[[null, LEVELS]]} {...gap('level')} /></div>
         <div>My round: <Blank label="Interview round" empty="choose a round" groups={[[null, ROUNDS]]} {...gap('round')} /></div>
         <div>My focus: <Blank label="Focus" empty="one thing" groups={contextGroups} disabled={!role || !round} {...gap('context')} /></div>
+        {!coding && <div>My time: <Blank label="Time" empty="choose a time" groups={[[null, TIME_OPTIONS]]} {...gapTime} /></div>}
       </div>
       <div className={styles.go}>
         <button ref={enter} type="button" className="bv-btn bv-btn--primary" disabled={!ready} onClick={start}>Enter the room <ArrowRight size={20} aria-hidden="true" /></button>
-        <span role="status">{!ready ? GAPS[Object.values(chosen).filter((v) => !v).length] : round.id === 'coding' ? 'Up to 45 minutes' : 'Three questions, about 6 minutes'}</span>
+        <span role="status">{!ready ? GAPS[Object.values(chosen).filter((v) => !v).length] : coding ? 'Up to 45 minutes' : plan.map((p, i) => (i && !/^(SQL|AWS|SRE|API|ML)/.test(p) ? p[0].toLowerCase() + p.slice(1) : p)).join(', ')}</span>
       </div>
 
       <div className={styles.resume}>
