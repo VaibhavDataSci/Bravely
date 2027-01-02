@@ -3,6 +3,7 @@ import { scoreSpeech } from '../../ai/scoring.js';
 import { readReceipt, textHash } from '../../ai/receipts.js';
 import { xpForSession } from './progress.js';
 import { award } from './award.js';
+import { wholeFeedback } from './sections.js';
 
 export const LIST_COLUMNS = 'id, mode, topic, question, "durationSec", score, xp, degraded, "createdAt"';
 
@@ -15,10 +16,11 @@ export class AlreadySavedError extends Error {
  * Saves one practice session from genuine takes. Call inside a transaction.
  * Score, pauses and speaking time come from the signed takes, never from the browser.
  */
-export async function savePractice(client, userId, { spoken, judgement, mode, topic, question, zone }) {
+export async function savePractice(client, userId, { spoken, judgement, mode, topic, question, minutes, sections, camera, zone }) {
   const judged = readReceipt('judgement', userId, judgement);
   // A judgement only counts for the exact words and question it was made about.
-  const feedback = judged && judged.text === textHash(spoken.transcript) && judged.question === (question || null) ? judged.feedback : null;
+  const feedback = sections ? wholeFeedback(sections)
+    : judged && judged.text === textHash(spoken.transcript) && judged.question === (question || null) ? judged.feedback : null;
   const metrics = analyzeSpeech(spoken.transcript, { spoken });
   const fluency = scoreSpeech(metrics, {
     structure: feedback?.structure,
@@ -31,9 +33,9 @@ export async function savePractice(client, userId, { spoken, judgement, mode, to
   const progress = await award(client, userId, xp, mode, { zone });
   if (!progress) return null;
   const { rows: [session] } = await client.query(
-    `INSERT INTO sessions ("userId", mode, topic, question, transcript, "durationSec", metrics, fluency, feedback, degraded, score, xp)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${LIST_COLUMNS}`,
-    [userId, mode, topic ?? null, question ?? null, spoken.transcript, durationSec, metrics, fluency, feedback, !feedback, fluency.score, xp]
+    `INSERT INTO sessions ("userId", mode, topic, question, transcript, "durationSec", metrics, fluency, feedback, degraded, score, xp, minutes, sections, camera)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING ${LIST_COLUMNS}`,
+    [userId, mode, topic ?? null, question ?? null, spoken.transcript, durationSec, metrics, fluency, feedback, !feedback, fluency.score, xp, minutes ?? null, sections ? JSON.stringify(sections) : null, camera ? JSON.stringify(camera) : null]
   );
   for (const id of spoken.ids) {
     const { rowCount } = await client.query('INSERT INTO used_takes (id, "userId", "sessionId") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, userId, session.id]);

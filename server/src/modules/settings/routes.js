@@ -181,7 +181,7 @@ export default async function settingsRoutes(fastify) {
     const id = [request.user.id];
     const [account, sessions, rounds, resume, lines, xp] = await Promise.all([
       db.query('SELECT email, name, role, preferences, streak, xp, buddy, "friendCode", "createdAt" FROM users WHERE id = $1', id),
-      db.query('SELECT mode, topic, question, transcript, "durationSec", metrics, fluency, feedback, score, xp, "createdAt" FROM sessions WHERE "userId" = $1 ORDER BY "createdAt"', id),
+      db.query('SELECT mode, topic, question, transcript, "durationSec", metrics, fluency, feedback, minutes, sections, camera, score, xp, "createdAt" FROM sessions WHERE "userId" = $1 ORDER BY "createdAt"', id),
       db.query('SELECT problems, solved, total, "durationSec", xp, "createdAt" FROM coding_rounds WHERE "userId" = $1 ORDER BY "createdAt"', id),
       db.query('SELECT filename, text, skills, "updatedAt" FROM resumes WHERE "userId" = $1', id),
       db.query('SELECT sheet, place, met, measures, line, "createdAt" FROM answer_lines WHERE "userId" = $1 AND line IS NOT NULL ORDER BY sheet, place', id),

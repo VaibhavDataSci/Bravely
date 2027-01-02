@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-1234';
 
-const { signTake } = await import('../src/ai/takes.js');
+const { signTake, readTakes } = await import('../src/ai/takes.js');
 const { signReceipt, textHash } = await import('../src/ai/receipts.js');
 const { xpForSession, levelFromXp, nextStreak, activeStreak, practisedToday } = await import('../src/modules/sessions/progress.js');
 const { validZone } = await import('../src/modules/sessions/days.js');
@@ -202,6 +202,57 @@ describe('sessions API', { skip: !POSTGRES_URL && 'POSTGRES_URL not set' }, () =
       assert.equal((await save({ takes })).json().code, 'bad_take');
     }
     assert.equal((await save({ transcript, feedback: { structure: 100 } })).statusCode, 400);
+  });
+
+  test('an interview with a set length is scored part by part, only from what this server signed', async () => {
+    const said = (words) => take({ text: words });
+    const work = said(`${transcript} And that was my project.`), sql = said(`${transcript} And that was the query.`), ask = said('How big is the team?');
+    const text = (t) => readTakes(userId, [t]).transcript;
+    const judge = (t, question, over) => signReceipt('judgement', userId, { text: textHash(text(t)), question, feedback: { structure: 80, relevance: 90, evidenceVerified: true, improvement: 'Name the tool.', strengths: ['Real detail'], notes: [], star: { situation: true, task: false, action: true, result: false }, tone: 'warm', ...over } });
+    const parts = [
+      { id: 'resume', label: 'Your resume', takes: 1, question: '1. A?', judgement: judge(work, '1. A?') },
+      { id: 'focus', label: 'SQL', takes: 1, question: '1. B?', judgement: judge(sql, '1. B?', { structure: 20, relevance: 30, improvement: 'Practise joins.' }) },
+      { id: 'yours', label: 'Your questions', takes: 1 },
+    ];
+    const body = { takes: [work, sql, ask], mode: 'interview', question: '1. A? 2. B? 3. C?', minutes: 60 };
+    assert.equal((await save({ ...body, parts: parts.slice(1) })).json().code, 'bad_parts');
+    const { id } = (await save({ ...body, parts })).json().session;
+    const { session } = (await app.inject({ method: 'GET', url: `/api/sessions/${id}`, headers: auth })).json();
+    assert.equal(session.minutes, 60);
+    assert.deepEqual(session.sections.map((x) => [x.id, x.answers]), [['resume', 1], ['focus', 1], ['yours', 1]]);
+    assert.ok(session.sections[0].score > session.sections[1].score);
+    assert.equal(session.sections[2].score, null);
+    // The advice for next time comes from the weakest part.
+    assert.equal(session.feedback.improvement, 'Practise joins.');
+    assert.ok(session.feedback.structure > 20 && session.feedback.structure < 80);
+
+    // A judgement of other words gives that part no score, and without any the report says it was not checked.
+    const again = [said(`${transcript} One more.`), said(`${transcript} Two more.`)];
+    const forged = (await save({ takes: again, mode: 'interview', question: 'Q', parts: [{ ...parts[0], takes: 1 }, { ...parts[1], takes: 1 }] })).json().session;
+    assert.equal(forged.feedback, null);
+    for (const done of [id, forged.id]) await app.inject({ method: 'DELETE', url: `/api/sessions/${done}`, headers: auth });
+  });
+
+  test('what the camera saw is kept with the report, and never changes the score', async () => {
+    const look = { runs: [[8.5, 1], [2, 0], [1.5, 2]], left: 0, right: 4.2, smiles: 1 };
+    const plain = (await save({ takes: [take()] })).json().session;
+    const { id, score } = (await save({ takes: [take(), take({ text: 'And one more thing I did there.' })], camera: [look, null] })).json().session;
+    const alone = (await save({ takes: [take()], camera: [{ ...look, runs: [[9, 0]], smiles: 0 }] })).json().session;
+    assert.equal(alone.score, plain.score);
+    assert.ok(score);
+    const read = async (one) => (await app.inject({ url: `/api/sessions/${one}`, headers: auth })).json().session;
+    assert.deepEqual((await read(id)).camera, [look, null]);
+    assert.equal((await read(plain.id)).camera, null);
+    const own = (await app.inject({ url: '/api/settings/export', headers: auth })).json();
+    assert.ok(JSON.stringify(own).includes('"smiles":1'), 'the download has it too');
+    assert.equal((await save({ takes: [take()], camera: [null, null] })).json().code, 'bad_camera');
+    // Nothing else is kept, so a guess about feelings could not slip in.
+    const extra = (await save({ takes: [take()], camera: [{ ...look, mood: 'nervous' }] })).json().session;
+    assert.deepEqual((await read(extra.id)).camera, [look]);
+    for (const bad of [{ ...look, runs: [[1, 7]] }, { ...look, runs: [[1, 1, 1]] }, { ...look, smiles: -1 }, { ...look, runs: Array(61).fill([1, 1]) }]) {
+      assert.equal((await save({ takes: [take()], camera: [bad] })).statusCode, 400);
+    }
+    for (const done of [id, plain.id, alone.id, extra.id]) await app.inject({ method: 'DELETE', url: `/api/sessions/${done}`, headers: auth });
   });
 
   test('a judgement counts only for the words and question it was made for', async () => {
