@@ -15,6 +15,8 @@ import { CodingReport } from './CodingReport';
 import { Fact, spokenTime } from './Fact';
 import { DeleteReport } from './DeleteReport';
 import { MarkedAnswer } from './MarkedAnswer';
+import { OnCamera } from './OnCamera';
+import { Parts, partAnswers } from './Parts';
 import styles from './Report.module.css';
 
 const TONES = { warm: 'Warm', professional: 'Professional', casual: 'Casual', enthusiastic: 'Enthusiastic', neutral: 'Neutral', tense: 'Tense' };
@@ -64,6 +66,7 @@ export default function ReportPage() {
   const answers = useMemo(() => {
     const texts = (state.report?.transcript || '').split('\n').filter(Boolean);
     const questions = splitQuestions(state.report?.question, texts.length);
+    if (state.report?.sections) return partAnswers(state.report.sections, texts, questions).flat();
     return markAnswers(texts, state.report?.feedback?.notes).map((pieces, i) => ({ question: questions[i], pieces }));
   }, [state.report]);
 
@@ -125,7 +128,7 @@ export default function ReportPage() {
         <h1 className="bv-scene-title" data-long="true">{report.topic || 'Practice session'}</h1>
         <div className={styles.meta}>
           <span>{new Date(report.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
-          {report.durationSec > 0 && <span>{spokenTime(report.durationSec)}</span>}
+          {report.sections ? <span>{report.minutes} {report.minutes === 1 ? 'minute' : 'minutes'}, {answers.length} {answers.length === 1 ? 'question' : 'questions'}</span> : report.durationSec > 0 && <span>{spokenTime(report.durationSec)}</span>}
           {reward && (
             <span role="status">
               +{reward.xpEarned} XP{reward.levelUp ? `, level ${reward.levelUp} reached` : ''}{reward.streakMilestone ? `, ${reward.streakMilestone}-day streak` : ''}
@@ -155,10 +158,13 @@ export default function ReportPage() {
                 <p data-long={next.length > 90}>{next}</p>
               </section>
             )}
-            <section className={styles.answers}>
-              <h2>What you said</h2>
-              {answers.map((a, i) => <MarkedAnswer key={i} question={a.question} pieces={a.pieces} />)}
-            </section>
+            {report.sections ? <Parts sections={report.sections} answers={answers} next={next} /> : (
+              <section className={styles.answers}>
+                <h2>What you said</h2>
+                {answers.map((a, i) => <MarkedAnswer key={i} question={a.question} pieces={a.pieces} />)}
+              </section>
+            )}
+            {report.camera && <OnCamera report={report} questions={answers.map((a) => a.question)} />}
             {worked.length > 0 && (
               <section className={styles.worked}>
                 <h2>What worked</h2>
@@ -173,7 +179,7 @@ export default function ReportPage() {
               {typeof parts.structure === 'number' && <Fact name="Clear order" value={round(parts.structure)} hint={missing?.length ? `no ${missing.join(' or ')} yet` : null} />}
               {typeof parts.vocabulary === 'number' && <Fact name="Word variety" value={round(parts.vocabulary)} />}
               {metrics?.wpm > 0 && <Fact name="Words a minute" value={metrics.wpm} hint={PACE_WORDS[metrics.pace]} />}
-              <Fact name="Filler words" value={fillers ? `${fillers} or more` : 'None heard'} />
+              <Fact name="Filler words" value={fillers ? `${fillers} or more` : 'None heard'} hint={metrics?.fillers?.list?.slice(0, 3).map((f) => (f.times > 1 ? `${f.times}× “${f.said}”` : `“${f.said}”`)).join(', ')} />
               {pausesKnown && <Fact name="Long pauses" value={metrics.longPauses || 'None'} />}
             </dl>
             {(fluency?.steadiness != null || TONES[feedback?.tone]) && (

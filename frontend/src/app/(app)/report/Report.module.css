@@ -17,6 +17,49 @@
 .next p { max-width: 20em; margin-top: 8px; font-size: clamp(26px, 3cqw, 42px); font-weight: 600; line-height: 1.18; letter-spacing: -0.01em; color: var(--bv-t1); text-wrap: balance; }
 .next p[data-long="true"] { max-width: 28em; font-size: clamp(21px, 2.1cqw, 28px); line-height: 1.3; letter-spacing: 0; }
 .answers, .worked { margin-top: 32px; padding-top: 26px; border-top: 1px solid var(--bv-border); }
+/* The parts of a long interview. Pressing one shows what was said in it. */
+.parts { margin-top: 32px; padding-top: 26px; border-top: 1px solid var(--bv-border); }
+.parts h2 { margin-bottom: 6px; }
+.parts button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 20px; width: 100%; padding: 15px 0; border: 0; border-radius: 0; background: none; color: var(--bv-t1); font: inherit; text-align: left; cursor: pointer; }
+.parts button + button { border-top: 1px solid var(--bv-border); }
+.parts button::before { content: ''; position: absolute; left: -16px; top: 18px; bottom: 18px; width: 3px; border-radius: 2px; background: var(--bv-brand); scale: 1 0; transition: scale var(--bv-mid, 240ms) var(--bv-out); }
+.parts button[aria-pressed="true"]::before { scale: 1 1; }
+.parts button b { font-size: 21px; font-weight: 600; line-height: 1.3; }
+.parts button:hover b { color: var(--bv-brand); }
+.parts strong { font-size: 25px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.parts strong[data-low="true"] { color: var(--bv-warning); }
+.parts span { grid-column: 1; font-size: 17px; line-height: 1.45; color: var(--bv-t2); text-wrap: pretty; }
+.answers[data-shut="true"] { display: none; }
+@media print { .answers[data-shut="true"] { display: block; } .parts button::before { display: none; } }
+@media (prefers-reduced-motion: reduce) { .parts button::before { transition: none; } }
+
+/* What the camera saw: a strip of time for each part, and how the person sat, drawn over how they usually sit. */
+.camera { margin-top: 32px; padding-top: 26px; border-top: 1px solid var(--bv-border); container-type: inline-size; }
+.camera > div { display: grid; gap: 28px 44px; margin-top: 12px; }
+.camera p { max-width: 17em; font-size: clamp(21px, 4.2cqi, 27px); font-weight: 600; line-height: 1.25; letter-spacing: -.01em; color: var(--bv-t1); text-wrap: balance; }
+.camera dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; margin-top: 22px; }
+.camera dt { overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; color: var(--bv-t1); }
+.camera dd { font-size: 17px; font-variant-numeric: tabular-nums; color: var(--bv-t2); }
+.camera .strip { grid-column: 1 / -1; display: flex; gap: 3px; height: 16px; }
+.strip i { flex: 1 1 0; min-width: 2px; border-radius: 3px; background: var(--bv-brand); animation: bv-fade 320ms var(--bv-ease) calc(var(--i) * 18ms + 300ms) backwards; }
+.strip i[data-state="away"] { background: var(--bv-s4); }
+.strip i[data-state="unseen"] { background: repeating-linear-gradient(115deg, var(--bv-border) 0 2px, transparent 2px 6px); }
+.camera figure { display: flex; align-items: center; gap: 18px; margin: 0; }
+.camera svg { flex: none; width: 128px; fill: none; stroke: var(--bv-brand); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.camera svg g { transform-origin: 100px 150px; }
+.camera svg g:first-child { stroke: var(--bv-t2); opacity: .28; }
+.camera figure[data-lean="none"] svg g:first-child { display: none; }
+.camera figure[data-lean="left"] svg g + g { rotate: -9deg; }
+.camera figure[data-lean="right"] svg g + g { rotate: 9deg; }
+.camera figcaption { font-size: 17px; line-height: 1.4; color: var(--bv-t2); }
+.camera figcaption b { display: block; font-weight: 600; color: var(--bv-t1); }
+@container (min-width: 600px) {
+  .camera > div { grid-template-columns: minmax(0, 1fr) 210px; }
+  .camera figure { display: block; } .camera svg { width: 200px; } .camera figcaption { margin-top: 8px; }
+}
+@media print { .camera { break-inside: avoid; } .strip i { print-color-adjust: exact; } }
+@media (prefers-reduced-motion: reduce) { .strip i { animation: none; } }
+
 .answer { margin-top: 14px; }
 .answer + .answer { margin-top: 36px; }
 .asked { margin-bottom: 8px; font-size: 17px; font-weight: 600; line-height: 1.45; color: var(--bv-t1); text-wrap: pretty; }
