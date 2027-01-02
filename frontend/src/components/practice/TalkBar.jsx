@@ -37,14 +37,14 @@ function Elapsed({ since }) {
   return <span className={styles.time} aria-hidden="true">{clock(s)}</span>;
 }
 
-/** A talk without buttons to speak: whose turn it is, and the voice that is heard. children: the few things that can be pressed. problem takes the place of the voice. since: when the talk began, if the bar comes and goes. */
-export function TalkBar({ listening, level, title, hint, problem, since, children }) {
+/** A talk without buttons to speak: whose turn it is, and the voice that is heard. children: the few things that can be pressed. problem takes the place of the voice. since: when the talk began, if the bar comes and goes. clock: false where the time is shown elsewhere. */
+export function TalkBar({ listening, level, title, hint, problem, since, clock: timed = true, children }) {
   return (
     <div className={styles.bar} data-listening={listening}>
       <Mic className={styles.mic} size={30} strokeWidth={1.75} aria-hidden="true" />
       <div className={styles.say} role="status"><b>{title}</b><span>{hint}</span></div>
       {problem || <LiveLine on={listening} level={level} />}
-      <Elapsed since={since} />
+      {timed && <Elapsed since={since} />}
       {children && <div className={styles.tools}>{children}</div>}
     </div>
   );

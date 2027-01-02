@@ -1,6 +1,7 @@
 "use client";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setToken, setUnauthorizedHandler } from '@/lib/api';
+import { forgetAnswers } from '@/lib/unfinished';
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = 'bravely_token';
@@ -14,6 +15,7 @@ export function AuthProvider({ children }) {
 
   const clearSession = useCallback((message = '') => {
     try { localStorage.removeItem(TOKEN_KEY); } catch { /* storage unavailable */ }
+    forgetAnswers();
     setToken(null);
     setUser(null);
     setNotice(message);

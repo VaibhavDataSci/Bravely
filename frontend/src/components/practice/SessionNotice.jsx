@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, Lock, Mic, MicOff, SlidersHorizontal, Trash2, TrendingUp, Check, WifiOff } from 'lucide-react';
+import { FileText, Lock, Mic, MicOff, RotateCcw, SlidersHorizontal, Trash2, TrendingUp, Check, WifiOff } from 'lucide-react';
 import styles from './SessionNotice.module.css';
 
 const NOTICES = {
@@ -21,6 +21,7 @@ const NOTICES = {
   unsent: { icon: WifiOff, title: 'Your answer didn’t send' },
   unsaved: { icon: WifiOff, title: 'Your report didn’t save' },
   away: { icon: Mic, title: 'Are you still there?', body: 'It was quiet for a while, so the microphone is off. Your question is waiting for you.' },
+  stopped: { icon: RotateCcw, title: 'Your interview is still here' },
   unheard: { icon: MicOff, title: 'We can’t make out your words', body: 'Move closer to the microphone, or check that the right one is chosen in your browser.' },
 };
 

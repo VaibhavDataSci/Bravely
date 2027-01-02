@@ -12,7 +12,7 @@ const TAIL = 900;
  * A microphone that stays open for a whole conversation, and records only the answers.
  * Nobody presses anything: pause() resolves when the person has finished, back() when they go on after all. See hearOut in turns.js.
  */
-export function useListener({ maxSeconds = MAX_SECONDS } = {}) {
+export function useListener({ maxSeconds = MAX_SECONDS, silentAfter } = {}) {
   const [errorCode, setErrorCode] = useState(null);
   const [level, setLevel] = useState(0);
   // What the screen needs to know about the answer: null when nothing is recorded.
@@ -94,7 +94,7 @@ export function useListener({ maxSeconds = MAX_SECONDS } = {}) {
         if (!mic.current) return false;
         const type = pickMimeType();
         const rec = new MediaRecorder(mic.current.stream, type ? { mimeType: type } : undefined);
-        const t = { rec, type: rec.mimeType || type || 'audio/webm', chunks: [], from: performance.now(), turn: createTurn({ patience: patience.current }), wait: null };
+        const t = { rec, type: rec.mimeType || type || 'audio/webm', chunks: [], from: performance.now(), turn: createTurn({ patience: patience.current, silentAfter }), wait: null };
         rec.ondataavailable = (e) => { if (e.data.size) t.chunks.push([performance.now(), e.data]); };
         rec.start(250);
         take.current = t;
@@ -114,7 +114,7 @@ export function useListener({ maxSeconds = MAX_SECONDS } = {}) {
       },
       end,
     };
-  }, [end]);
+  }, [end, silentAfter]);
 
   /** The person says they are finished, or wants the question again. */
   const finish = useCallback(() => tell('pause'), [tell]);

@@ -1,0 +1,17 @@
+/* The width of each piece is its share of the time. */
+.parts { display: flex; gap: 6px; padding: 14px clamp(24px, 4cqw, 88px) 0; list-style: none; }
+.parts li { flex: 1 1 0; min-width: 0; }
+.parts li:first-child, .parts li:last-child { flex-basis: auto; }
+.parts i { display: block; height: 4px; overflow: hidden; border-radius: 2px; background: var(--bv-s4); }
+.parts b { display: block; height: 100%; background: var(--bv-brand); transform-origin: left; transition: transform 1s linear; }
+.parts span { display: block; margin-top: 6px; overflow: hidden; font-size: 15px; line-height: 1.4; color: var(--bv-t3); text-overflow: ellipsis; white-space: nowrap; }
+.parts li[aria-current] span { font-weight: 600; color: var(--bv-t1); }
+
+@media (max-width: 767px) {
+  .parts { position: relative; padding: 12px 20px 26px; }
+  .parts li:first-child, .parts li:last-child { flex-basis: 0; }
+  /* Its name may be longer than its piece of the line, so it stands on the left for all of them. */
+  .parts span { position: absolute; left: 20px; bottom: 0; margin: 0; visibility: hidden; }
+  .parts li[aria-current] span { visibility: visible; }
+}
+@media (prefers-reduced-motion: reduce) { .parts b { transition: none; } }
