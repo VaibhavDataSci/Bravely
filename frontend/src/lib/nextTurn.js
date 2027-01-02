@@ -1,5 +1,5 @@
 import { api } from './api';
-import { QUESTIONS } from './script';
+import { QUESTIONS, SPARE } from './script';
 
 const PATIENCE = 9000;
 
@@ -12,6 +12,13 @@ export function writtenQuestions({ interviewRound, roleId, opening } = {}) {
   if (interviewRound === 'hr') return QUESTIONS.hr;
   if (interviewRound === 'system_design') return QUESTIONS.sd;
   return QUESTIONS[FAMILY[roleId]] || QUESTIONS.se;
+}
+
+/** A written question for one part of a long interview that was not asked yet, or null when there are none left. */
+export function spareQuestion(config, part, asked) {
+  const own = writtenQuestions(config);
+  const list = part === 'focus' ? [...own, ...SPARE.focus] : SPARE[part] ?? [];
+  return [...list, ...SPARE.focus, ...own, ...SPARE.resume].find(([q]) => !asked.includes(q)) ?? null;
 }
 
 /** Asks the AI what to say next. Resolves to { reaction, question, answerKind }, or null when it cannot answer in time. */

@@ -6,7 +6,7 @@ const clean = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
 export function splitQuestions(question, count) {
   if (!question) return [];
   if (count === 1) return [question.replace(/^1\. /, '')];
-  const all = question.split(/(?:^|\s)\d{1,2}\. /).filter(Boolean);
+  const all = question.split(/(?:^|\s)\d{1,3}\. /).filter(Boolean);
   return all.length === count ? all : [];
 }
 

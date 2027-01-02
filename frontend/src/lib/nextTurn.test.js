@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { askNext, writtenQuestions } from './nextTurn';
+import { askNext, spareQuestion, writtenQuestions } from './nextTurn';
 import { askedInOrder, judgeAndSave, saveSession } from './saveSession';
 import { QUESTIONS } from './script';
 
@@ -46,5 +46,17 @@ it('has every answer judged against its question before saving, and still saves 
 
 it('fits any number of questions into what the server takes', () => {
   expect(askedInOrder(['One?', 'Two?'])).toBe('1. One? 2. Two?');
-  expect(askedInOrder(Array(8).fill('x'.repeat(300))).length).toBeLessThanOrEqual(1000);
+  expect(askedInOrder(['y'.repeat(280)])).toHaveLength(283);
+  // Even 150 long questions fit into what the server takes.
+  expect(askedInOrder(Array(150).fill('x'.repeat(300))).length).toBeLessThanOrEqual(24000);
+});
+
+it('has written questions for every part of a long interview, and never repeats one', () => {
+  const asked = [];
+  for (const part of ['hello', 'resume', 'resume', 'focus', 'focus', 'case', 'case', 'case', 'case']) asked.push(spareQuestion({ interviewRound: 'technical', roleId: 'da' }, part, asked)[0]);
+  expect(new Set(asked).size).toBe(asked.length);
+  expect(QUESTIONS.da.map(([q]) => q)).toContain(asked[3]);
+  let next;
+  while ((next = spareQuestion({}, 'focus', asked))) asked.push(next[0]);
+  expect(asked.length).toBeGreaterThan(15);
 });
