@@ -2,7 +2,9 @@
 import { randomUUID } from 'node:crypto';
 import { signReceipt, readReceipt } from './receipts.js';
 
-export const TAKES_SCHEMA = { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string', maxLength: 60000 } };
+export const TAKES_SCHEMA = { type: 'array', minItems: 1, maxItems: 150, items: { type: 'string', maxLength: 60000 } };
+/** All questions of a session as one numbered text. A 90 minute interview has many. */
+export const MAX_QUESTION = 24000;
 export const BAD_TAKE = { error: 'That recording has expired. Please record your answer again.', code: 'bad_take' };
 
 export const signTake = (userId, { text, spokenSec, longPauses }) =>

@@ -136,6 +136,37 @@ test('a Groq rate limit is returned as 429 ai_busy with retry-after', async () =
   assert.equal(res.headers['retry-after'], '20');
 });
 
+test('a long interview tells the model its part, what was asked, and when to move on', async () => {
+  mockGroq(() => json({ choices: [{ message: { content: JSON.stringify({ reaction: 'Good', question: 'Next?', answerKind: 'explain', fromResume: false }) } }] }));
+  const send = (over) => app.inject({ method: 'POST', url: '/api/ai/next', headers: headers(), payload: { mode: 'interview', name: 'Meera', role: 'Data Analyst', round: 'technical', context: 'SQL Focus', history: [{ from: 'ai', text: 'Q?' }, { from: 'me', text: 'A.' }], asked: ['What is a join?'], ...over } });
+  const system = () => JSON.parse(groqCalls.at(-1).init.body).messages[0].content;
+  await send({ part: 'focus', fresh: true });
+  assert.match(system(), /main part, about SQL Focus/);
+  assert.match(system(), /starts that part/);
+  assert.match(system(), /never ask these again:\n- What is a join\?/);
+  await send({ part: 'case', fresh: false });
+  assert.match(system(), /the hard case you gave them/);
+  assert.match(system(), /next question harder/);
+  await send({ part: 'case', fresh: true });
+  assert.match(system(), /Make up a new problem/);
+  assert.equal((await send({ part: 'lunch' })).statusCode, 400);
+});
+
+test('the reaction never asks a second question', async () => {
+  mockGroq(() => json({ choices: [{ message: { content: JSON.stringify({ reaction: 'You compared files per shop. What SQL was in that?', question: 'How did you find the gaps?', answerKind: 'explain', fromResume: false }) } }] }));
+  const res = await app.inject({ method: 'POST', url: '/api/ai/next', headers: headers(), payload: { mode: 'interview', name: 'Meera', role: 'Data Analyst', history: [{ from: 'ai', text: 'Q?' }, { from: 'me', text: 'A.' }] } });
+  assert.deepEqual([res.json().reaction, res.json().question], ['You compared files per shop.', 'How did you find the gaps?']);
+});
+
+test('at the end the candidate asks, and hears that there is no real company', async () => {
+  mockGroq(() => json({ choices: [{ message: { content: JSON.stringify({ reply: 'Teams are often five to eight people', finished: false }) } }] }));
+  const send = () => app.inject({ method: 'POST', url: '/api/ai/next', headers: headers(), payload: { mode: 'interview', name: 'Arjun', role: 'Data Analyst', part: 'yours', history: [{ from: 'me', text: 'How big is the team?' }] } });
+  assert.deepEqual((await send()).json(), { reaction: 'Teams are often five to eight people.', question: '', answerKind: 'explain', fromResume: false, finished: false });
+  assert.match(JSON.parse(groqCalls[0].init.body).messages[0].content, /no real company/);
+  mockGroq(() => json({ choices: [{ message: { content: JSON.stringify({ reply: '', finished: false }) } }] }));
+  assert.equal((await send()).json().code, 'ai_unavailable');
+});
+
 test('the next question knows the setup, treats answers as talk, and starts without a reaction', async () => {
   mockGroq(() => json({ choices: [{ message: { content: JSON.stringify({ reaction: 'Hello there', question: ' What did you\n build last? ', answerKind: 'story', fromResume: true }) } }] }));
   const send = (over) => app.inject({ method: 'POST', url: '/api/ai/next', headers: headers(), payload: { mode: 'interview', name: 'Meera', role: 'Data Analyst', round: 'hr', level: 'Senior', context: 'Leadership', history: [], ...over } });

@@ -3,8 +3,8 @@ import { hear, logAiError, sendAiError } from './hear.js';
 import { evaluate, chatStream, aiConfigured, AiUnavailableError } from '../../ai/groq.js';
 import { analyzeSpeech } from '../../ai/metrics.js';
 import { scoreSpeech } from '../../ai/scoring.js';
-import { LEVEL_WORDS, codingReply, nextTurn } from '../../ai/interviewer.js';
-import { signTake, readTakes, TAKES_SCHEMA, BAD_TAKE } from '../../ai/takes.js';
+import { LEVEL_WORDS, PARTS, codingReply, nextTurn } from '../../ai/interviewer.js';
+import { signTake, readTakes, MAX_QUESTION, TAKES_SCHEMA, BAD_TAKE } from '../../ai/takes.js';
 import { signReceipt, textHash } from '../../ai/receipts.js';
 import * as db from '../../config/db.js';
 import { POSTGRES_URL } from '../../config/env.js';
@@ -54,7 +54,7 @@ export default async function (fastify) {
         properties: {
           transcript: { type: 'string', minLength: 1, maxLength: 12000 },
           takes: TAKES_SCHEMA,
-          question: { type: 'string', maxLength: 1000 },
+          question: { type: 'string', maxLength: MAX_QUESTION },
           mode: { type: 'string', enum: ['general', 'interview', 'discussion', 'daily'] },
           durationSec: { type: 'number', minimum: 0, maximum: 1800 },
         },
@@ -104,6 +104,10 @@ export default async function (fastify) {
           context: { type: 'string', maxLength: 80 },
           theme: { type: 'string', maxLength: 40 },
           useResume: { type: 'boolean' },
+          // Only in an interview with a set length: which part it is in, whether that part starts now, and what was asked so far.
+          part: { type: 'string', enum: PARTS },
+          fresh: { type: 'boolean' },
+          asked: { type: 'array', maxItems: 150, items: { type: 'string', maxLength: 300 } },
           history: {
             type: 'array', maxItems: 40,
             items: {

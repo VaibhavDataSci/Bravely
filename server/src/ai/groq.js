@@ -176,8 +176,9 @@ const EVAL_SCHEMA = {
   },
 };
 
-// The transcript is capped so one request cannot burn the per-minute token budget.
-const MAX_TRANSCRIPT_CHARS = 6000;
+// Capped so one request cannot burn the per-minute token budget. The longest part of a 90 minute interview fits.
+const MAX_TRANSCRIPT_CHARS = 16000;
+const MAX_QUESTION_CHARS = 4000;
 
 export async function evaluate({ transcript, question = '', mode = 'general' }) {
   const text = transcript.slice(0, MAX_TRANSCRIPT_CHARS);
@@ -206,7 +207,7 @@ export async function evaluate({ transcript, question = '', mode = 'general' }) 
           'tone: the one word that best fits the choice of words. Judge the wording only, never the voice or accent.',
         ].join('\n'),
       },
-      { role: 'user', content: `Mode: ${mode}\nQuestion they were asked (never quote this): ${question || '(none given)'}\n\nTranscript of what the speaker said (quote only from here):\n${text}` },
+      { role: 'user', content: `Mode: ${mode}\nQuestion they were asked (never quote this): ${question.slice(0, MAX_QUESTION_CHARS) || '(none given)'}\n\nTranscript of what the speaker said (quote only from here):\n${text}` },
     ],
   });
   // The quotes must really appear in the transcript. If they do not, the judgement is less trustworthy.
