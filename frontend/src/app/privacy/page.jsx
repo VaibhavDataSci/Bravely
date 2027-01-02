@@ -8,6 +8,7 @@ export const metadata = { title: 'Privacy', description: 'What Bravely keeps, wh
 // Every line here describes something the code does. When the code changes, change the line and the date.
 const GLANCE = [
   ['Your voice', 'Our server and Groq, the AI company that turns it into text', 'Bravely does not keep the recording'],
+  ['Your camera', 'Nobody. Our server gets the results, never a picture', 'The results, until you delete the report'],
   ['Your words', 'Our server and Groq, for the feedback and the next question', 'Until you delete them'],
   ['Your resume', 'Our server. Groq gets a short part for interviews, unless you switch that off', 'Until you remove it'],
   ['Your account', 'Our server. Friends and your league see your first name', 'Until you delete it'],
@@ -24,9 +25,15 @@ const Glance = (
 const SECTIONS = [
   { id: 'voice', title: 'Your voice', body: (
     <>
-      <p>The microphone is on while you record an answer, test it in setup, or are in a call. In an interview or a call with AI it stays on the whole time, so you can just talk. Only your turns are recorded and sent, not the interviewer’s. The test in setup never leaves your device. In an interview or a call with AI, your camera picture stays on your device too.</p>
+      <p>The microphone is on while you record an answer, test it in setup, or are in a call. In an interview or a call with AI it stays on the whole time, so you can just talk. Only your turns are recorded and sent, not the interviewer’s. The test in setup never leaves your device. In a call with AI, your camera picture stays on your device too.</p>
       <p>An answer goes to our server, which passes it to Groq to be written down. Our server holds it only while that happens and never saves it.</p>
       <p>The interviewer’s lines are recordings, or are spoken by our own server. If neither works, the voice in your browser reads the line. A few browsers use an online voice for this, so the line may go to the company that makes your browser.</p>
+    </>
+  ) },
+  { id: 'camera', title: 'Your camera', body: (
+    <>
+      <p>Camera feedback in an interview is off until you turn it on. Your own device reads the picture while you answer. No picture or video is saved or sent, to us or to anybody else.</p>
+      <p>These results are saved with your report: when you looked away from the screen, how long you leaned to one side, and how often you smiled. They do not change your score, and we do not guess how you feel. They are deleted together with the report.</p>
     </>
   ) },
   { id: 'words', title: 'Your words', body: (
@@ -61,7 +68,7 @@ const SECTIONS = [
     </>
   ) },
   { id: 'browser', title: 'In your browser', body: (
-    <p>Bravely sets no cookies and has no ads or trackers. Your browser stores your sign-in, your theme, the interviewer you picked, setup answers until they are sent, and that you said you are 18. Until you close the tab it also keeps your last interview setup, with the file name and skills of a resume you used, and the code of a round you have not finished or chose to try again. If “Continue with Google” is shown, that button comes from Google, and Google’s own rules apply to it.</p>
+    <p>Bravely sets no cookies and has no ads or trackers. Your browser stores your sign-in, your theme, the interviewer you picked, that your camera was on, setup answers until they are sent, and that you said you are 18. Until you close the tab it also keeps your last interview setup, with the file name and skills of a resume you used, the answers of a long interview until its report is saved, and the code of a round you have not finished or chose to try again. If “Continue with Google” is shown, that button comes from Google, and Google’s own rules apply to it.</p>
   ) },
   { id: 'logs', title: 'Server logs', body: (
     <p>Our server writes down each request: the time, what was asked for and your internet address. When the AI service reports a fault, its message is written down too. We use this to find faults and stop misuse.</p>
